@@ -899,10 +899,14 @@ void main(){vec2 p=uQ.xy+(v*2.-1.)*uQ.zw,m=p*12000.;float um=uUm;vec2 dc=p-DC,mc
   // ---- optic disc: a pale rim of diving fibres round a cup with a sieve at its floor
   float d=length(dc*vec2(1.29,1.37)*10.)+.012*sin(a*3.)+.006*sin(a*7.+1.)+.03*(vn(p*90.)-.5),dk=smoothstep(1.05,.93,d),cup=smoothstep(.50,.16,length((dc-vec2(.010,.0))*13.));
   c*=1.-.40*exp(-pow((d-1.09)/.055,2.))*smoothstep(-.6,.6,cos(a)+.2);
-  if(dk>0.){vec3 st0=vec3(a,log(max(r,1e-4)),0.);vec3 dz=mix(vec3(.92,.36,.19),vec3(.98,.68,.44),cup)*(.72+.46*vn(p*60.));for(int j=0;j<4;j++){float L=170./pow(2.6,float(j));dz*=1.+.17*(rid(vec2(st0.x*12000.*r/L,st0.y*12000.*r/L/9.)+float(j)*5.)-.55)*see(L*.6,um)*(1.-.6*cup);}vec3 s=hon(m/52.,.72),sb=hon(m/19.+3.,.8);float por=smoothstep(.40,.20,s.x+.25*(vn(m/14.)-.5))*see(60.,um),lam=rid(m/vec2(19.,16.))*.5+.5*rid(m/vec2(7.,6.));dz*=mix(vec3(1),vec3(.40,.24,.17),cup*por*.85);dz*=1.+.35*(lam-.5)*cup*see(20.,um);dz*=1.-.25*cup*smoothstep(.12,.0,sb.y)*see(22.,um);h=mix(h,-26.*por*cup+4.*lam*cup,dk);dz*=mix(1.,.62+.62*rid(vec2(a*12000.*r/4.6,log(max(r,1e-4))*12000.*r/60.)),see(4.6,um)*.8*(1.-cup))*mix(1.,.72+.5*rid(vec2(a*12000.*r/1.5+7.,log(max(r,1e-4))*12000.*r/26.)),see(1.5,um)*.8*(1.-cup));c=mix(c,dz,dk);}
+  if(dk>0.){ // pink rim of living fibres, paler floor; the sieve is only a scatter of soft grey dots where the floor shows through
+    float soft=.5+.5*fbm(p*38.),fl=smoothstep(.62,.0,length((dc-vec2(.010,.0))*13.));vec3 dz=mix(vec3(.93,.40,.215),vec3(.97,.70,.50),cup)*(.70+.42*soft);
+    dz*=1.+.16*(vn(m/31.)-.5)*see(40.,um)+.12*(vn(m/9.)-.5)*see(12.,um)+.10*(vn(m/2.6)-.5)*see(3.4,um);
+    vec3 s=hon(m/47.+.5*vec2(vn(m/70.),vn(m/70.+9.)),.9);float por=smoothstep(.40,.10,s.x*(1.+.5*s.z)+.10*(vn(m/11.)-.5))*(.45+.55*s.z)*see(60.,um);dz=mix(dz,dz*vec3(.62,.56,.55),fl*por*.80);
+    h=mix(h,-3.5*por*fl,dk);c=mix(c,dz,dk);}
   o=vec4(c,uWin>.5?h/12000./(2.*uQ.z):h*.0001);
   // ---- second sheet: fibres and nerve cells. x silk, y height, z cell bodies, w how solid
-  vec3 st=stream(p);float pack=st.z,thick_=exp(-r*2.9)*smoothstep(.020,.115,lm)+.30*exp(-r*1.5)*smoothstep(.05,.20,lm);thick_*=mix(1.,.42,dk);thick_=min(thick_,1.);float sk=0.,hf=0.,sum=0.;
+  vec3 st=stream(p);float pack=st.z,thick_=exp(-r*2.9)*smoothstep(.020,.115,lm)+.30*exp(-r*1.5)*smoothstep(.05,.20,lm);thick_*=mix(1.,.62*(1.-.92*cup)*smoothstep(.020,.060,r),dk);thick_=min(thick_,1.);float sk=0.,hf=0.,sum=0.;
   if(thick_>.01){float w0=6.2831853/max(pack,.02)*12000.,k0=log2(w0/110.)/1.07;for(int i=0;i<7;i++){float k=floor(k0)+float(i)+1.,N=floor(pow(2.1,k));if(N<3.)continue;float W=w0/N,w=see(W,um)*smoothstep(120.,56.,W)*smoothstep(.55,1.5,W);if(w<=0.)continue;vec2 s=strands(st,N,k*7.7);float A=mix(.80,1.,smoothstep(1.,14.,W))*mix(1.,.70,smoothstep(20.,70.,W));sk+=w*A*(s.x-.36);hf+=w*s.y*W*.20;sum+=w*A;}
     sk=.40+sk/max(sum,1.)*1.55;sk=max(sk,0.);}
   // nerve cells: 8 to 20 um across, thick on the ground round the fovea, scarce far out; each with a clear nucleus and one dark dot
@@ -910,15 +914,16 @@ void main(){vec2 p=uQ.xy+(v*2.-1.)*uQ.zw,m=p*12000.;float um=uUm;vec2 dc=p-DC,mc
   if(s4>0.){vec2 q=m/19.;vec2 i=floor(q);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=i+vec2(x,y),j=h22(g+61.);float t=h21(g+83.);if(t>dn)continue;vec2 e=(q-g-.18-.64*j)*19.;float an=atan(e.y,e.x),R=(5.2+5.5*fract(t*71.)*fract(t*37.))*(1.+.07*sin(an*2.+j.x*6.)+.05*sin(an*3.+j.y*9.)),l=length(e)/R;if(l>1.25)continue;
       float z=sqrt(max(1.-l*l,0.)),cv=smoothstep(1.,.90-um*.03,l),nu=length(e-R*.16*(j-.5))/(R*.52),dt=length(e-R*.25*(j.yx-.5))/(R*.15);float b=cv*(.40+.30*z+.22*(vn(e*1.7+j*30.)-.5)*see(1.,um))+cv*(.26*smoothstep(1.,.86,nu)-.16*smoothstep(.12,.0,abs(nu-.95))-.42*smoothstep(1.,.7,dt));if(z*R>sh||so==0.){so=max(b,.001);sh=max(sh,z*R*.9);}}}
   so*=s4;sh*=s4;
-  o2=vec4(sk*thick_,uWin>.5?max(hf*thick_,sh)/12000./(2.*uQ.z):0.,so,thick_);}`;
+  o2=vec4(sk*thick_,uWin>.5?max(hf*thick_,sh)/12000./(2.*uQ.z):max(hf*thick_,sh)*.0001,so,thick_);}`;
 /* puts the sheets, the vessels and the blood together, for the part that can be seen through the pupil */
 const FS_RET=`/*fast*/in vec2 v;out vec4 o;uniform sampler2D tB0,tF0,tV0,tV1,tCl;uniform sampler2DArray tGN,tGV,tGF;uniform vec4 uBx,uPx; // box; texel size, sideways lean, how much of the cells is in
 struct Wn{vec2 q0,q1;float f0,f1,l,c0,c1;};
 Wn win(vec2 p){vec4 a=uW[6],b=uW[7];float w=uWb.w;Wn r;r.q0=(p-a.xy)*a.zw;r.q1=(p-b.xy)*b.zw;r.f0=uWa.w*wIn(r.q0);r.f1=max(abs(w)-1.,0.)*wIn(r.q1);r.l=w<0.?1.:0.;r.c0=uWc.w;r.c1=uWd.w;return r;}
 vec4 lay(sampler2DArray t,Wn w,float b,vec4 v){if(w.f0>0.&&w.f1<1.)v=mix(v,textureLod(t,vec3((.5+.5*w.q0)*w.c0,b+1.-w.l),0.),w.f0);if(w.f1>0.)v=mix(v,textureLod(t,vec3((.5+.5*w.q1)*w.c1,b+w.l),0.),w.f1);return v;}
 vec4 top(sampler2DArray t,Wn w,float b){return w.f1>.5||w.f0<=0.?textureLod(t,vec3((.5+.5*w.q1)*w.c1,b+w.l),0.):textureLod(t,vec3((.5+.5*w.q0)*w.c0,b+1.-w.l),0.);}
-float lodc,lodv;vec4 back(vec2 f){Wn w=win(f);vec4 c=vec4(0);if(max(w.f0,w.f1)<1.){c=textureLod(tB0,.5+.5*f,lodc);c.w=0.;}return lay(tGN,w,0.,c);}
-vec4 front(vec2 f){Wn w=win(f);vec4 c=vec4(0);if(max(w.f0,w.f1)<1.){c=textureLod(tF0,.5+.5*f,lodc);c.y=0.;}return lay(tGN,w,2.,c);}
+vec4 layH(Wn w,float b,vec4 v,vec4 m){if(w.f0>0.&&w.f1<1.)v=mix(v,textureLod(tGN,vec3((.5+.5*w.q0)*w.c0,b+1.-w.l),0.)*mix(vec4(1),vec4(2./max(uW[6].z,1e-3)),m),w.f0);if(w.f1>0.)v=mix(v,textureLod(tGN,vec3((.5+.5*w.q1)*w.c1,b+w.l),0.)*mix(vec4(1),vec4(2./max(uW[7].z,1e-3)),m),w.f1);return v;}
+float lodc,lodv;vec4 back(vec2 f){Wn w=win(f);vec4 c=vec4(0);if(max(w.f0,w.f1)<1.){c=textureLod(tB0,.5+.5*f,lodc);c.w*=.83333;}return layH(w,0.,c,vec4(0,0,0,1));}
+vec4 front(vec2 f){Wn w=win(f);vec4 c=vec4(0);if(max(w.f0,w.f1)<1.){c=textureLod(tF0,.5+.5*f,lodc);c.y*=.83333;}return layH(w,2.,c,vec4(0,1,0,0));}
 void ves(vec2 f,out vec4 a,out vec4 b){Wn w=win(f);a=b=vec4(0);if(max(w.f0,w.f1)<1.){a=textureLod(tV0,.5+.5*f,lodv);b=textureLod(tV1,.5+.5*f,lodv);}a=lay(tGV,w,0.,a);b=lay(tGV,w,2.,b);}
 vec3 fld(vec4 a,vec4 b){return log(vec3(a.x,a.z,b.x)+.0019305)*.2;} // artery, vein, capillary
 vec3 Lk,Lp;float Al;float see(float size,float um){return smoothstep(.42,.17,um/size);}
@@ -941,8 +946,8 @@ void main(){vec2 f=uBx.xy+(v*2.-1.)*uBx.zw;float rr=length(f);if(rr>1.03){o=vec4
   float px=uPx.x,hv=uBx.z,um=px*12000.;lodc=max(0.,log2(px*float(textureSize(tB0,0).x)*.5));lodv=max(0.,lodc-1.);
   Lk=normalize(vec3(-.50,.58,.66));vec3 lv=vec3(uLf.xy-f,uLf.z);float dl=dot(lv,lv)/(uLf.z*uLf.z);Lp=normalize(lv);Al=uLf.w/(1.+dl*.42);
   // the deeper sheet slides under the upper one
-  vec2 fb=f+(f-uRt.xy)*.045-uPx.yz;float e=px*1.4;vec4 b=back(fb);vec3 c=b.rgb;Wn wb=win(fb);float hs=wb.f1>.5||wb.f0<=0.?2./uW[7].z:2./uW[6].z;
-  float bx=back(fb+vec2(e,0.)).w,by=back(fb+vec2(0.,e)).w;vec3 n=normalize(vec3(-(bx-b.w)*hs/e,-(by-b.w)*hs/e,1.15));
+  vec2 fb=f+(f-uRt.xy)*.045-uPx.yz;float e=px*1.4;vec4 b=back(fb);vec3 c=b.rgb;
+  float bx=back(fb+vec2(e,0.)).w,by=back(fb+vec2(0.,e)).w;vec3 n=normalize(vec3(-(bx-b.w)/e,-(by-b.w)/e,1.15));
   vec4 va,vb;ves(f,va,vb);vec3 ph=fld(va,vb);
   // shadows the vessels throw on what is behind them
   vec4 sa,sb;ves(f+vec2(-.50,.58)*clamp(hv*.030,.0004,.0050),sa,sb);vec3 sp=fld(sa,sb);float sw=max(smoothstep(-1.1,.55,sp.x),smoothstep(-1.1,.55,sp.y)),sc=smoothstep(-1.15,.6,sp.z)*(sb.y/max(sb.x,.002)),sh=(1.-.74*sw)*(1.-.50*sc);
@@ -950,7 +955,7 @@ void main(){vec2 f=uBx.xy+(v*2.-1.)*uBx.zw;float rr=length(f);if(rr>1.03){o=vec4
   float nl=lit(n);vec3 h0=normalize(Lk+vec3(0,0,1)),h1=normalize(Lp+vec3(0,0,1));
   c*=vec3(.24)*mix(1.,.70,1.-sh)+sh*(.80*nl+Al*1.28*max(dot(n,Lp),0.)*vec3(1.,.86,.70));c+=sh*(vec3(1.,.86,.70)*.16*pow(max(dot(n,h0),0.),46.)+Al*vec3(1.,.80,.56)*.30*pow(max(dot(n,h1),0.),60.))*smoothstep(2.4,.5,um);
   // nerve cells and fibres float above
-  vec4 fr=front(f);Wn wf=win(f);float hf=wf.f1>.5||wf.f0<=0.?2./uW[7].z:2./uW[6].z,fx=front(f+vec2(e,0.)).y,fy=front(f+vec2(0.,e)).y;vec3 nf=normalize(vec3(-(fx-fr.y)*hf/e,-(fy-fr.y)*hf/e,1.1));
+  vec4 fr=front(f);float fx=front(f+vec2(e,0.)).y,fy=front(f+vec2(0.,e)).y;vec3 nf=normalize(vec3(-(fx-fr.y)/e,-(fy-fr.y)/e,1.1));
   float so=min(fr.z,1.);if(so>0.){float cv=smoothstep(.02,.22,so),nl2=dot(nf,Lk)*.5+.5,np=dot(nf,Lp)*.5+.5;float rm=pow(1.-nf.z,1.35);vec3 jel=c*mix(vec3(1.),vec3(1.12,.86,.66),.75)*(.72+.75*so*so)+vec3(1.,.62,.34)*(.050+.42*rm)*(.25+nl2*nl2+1.1*Al*np*np)*(.35+so);jel+=vec3(1.,.9,.78)*(.26*pow(max(dot(nf,h0),0.),46.)+Al*.40*pow(max(dot(nf,h1),0.),70.));c=mix(c,jel*(.45+.55*sh),cv*.92);}
   float silk=fr.x,op=fr.w;vec3 sc3=vec3(1.,.80,.58);float t0=dot(nf.xy,Lk.xy);
   vec3 fib=sc3*silk*(.105+.36*pow(max(dot(nf,h0),0.),7.)+Al*.38*pow(max(dot(nf,h1),0.),9.))+vec3(1.,.93,.84)*silk*(.16*pow(max(dot(nf,h0),0.),50.)+Al*.22*pow(max(dot(nf,h1),0.),50.));
@@ -965,12 +970,14 @@ void main(){vec2 f=uBx.xy+(v*2.-1.)*uBx.zw;float rr=length(f);if(rr>1.03){o=vec4
     float dpt=sat(vb.z/max(vb.x,.002));cc.rgb*=1.-.38*dpt;tubeOn(col,ph.z,vec2(gx.z,gy.z),sat(vb.y/max(vb.x,.002))*(1.-.20*dpt)*mix(1.,.55,smoothstep(1.5,6.,um)),px,vec3(1.02,.74,.52),cc,0.,vec3(1.,.66,.50),sh,vec3(0.));
     tubeOn(col,ph.y,vec2(gx.y,gy.y),sat(va.w/max(va.z,.002)),px,vec3(.42,.055,.045),cv,1.,vec3(.72,.24,.19),1.,wl*vec3(.35,1.,.8));
     tubeOn(col,ph.x,vec2(gx.x,gy.x),sat(va.y/max(va.x,.002)),px,vec3(.60,.080,.045),ca,1.,vec3(1.,.42,.28),1.,wl);
-    col+=fib*.42*smoothstep(-.1,.3,max(ph.x,ph.y));} // a few fibres run over the top
+    col+=fib*.42*smoothstep(-.1,.3,max(ph.x,ph.y))*smoothstep(.05,.10,length(f-vec2(-.262,.030)));} // a few fibres run over the top
+  // where the two great vessels come up out of the nerve: the floor closes round them and they sink into shade
+  float dv=min(length((f-vec2(-.258,.028))*vec2(1.,.8)),length((f-vec2(-.274,.032))*vec2(1.,.8)));col*=mix(vec3(1.),vec3(.66,.52,.50),exp(-dv*dv/.00020));
   c=col;
   // the smooth inner skin of the retina shimmers where it bends toward the light
   float s1=fbm(f*9.+3.)+.5*fbm(f*31.),wv=vn(f*vec2(58.,40.)+2.*s1);c+=vec3(1.,.90,.76)*(.050+.13*Al)*pow(smoothstep(.55,.95,wv*.55+.45*s1),3.)*op;
   vec2 mc=f-vec2(.100,-.012);float lm=length(mc);c+=vec3(1.,.80,.52)*(exp(-lm*lm/(.0060*.0060))*.30+.10*exp(-pow((lm-.058)/.007,2.))*smoothstep(.3,.8,vn(vec2(atan(mc.y,mc.x)*2.,3.))))*smoothstep(.6,3.,um);
-  c*=smoothstep(1.02,.84,rr);o=vec4(max(c,0.),1.);}`;
+  c*=smoothstep(1.02,.84,rr);o=vec4(max(c,0.),1.);if(!(o.r+o.g+o.b<1e4))o=vec4(0.,0.,0.,1.);}`;
 
 /* once the whole view lies inside the pupil nothing else needs drawing: the same rays, straight to the picture of the retina */
 const FS_DEEP=`in vec2 v;out vec4 o;uniform sampler2D tFu;
@@ -1158,16 +1165,16 @@ function ribbons(paths,wm=0){const a=[];
     v(A,n0,-1,A.k);v(A,n0,1,A.k);v(B,n1,-1,B.k);v(A,n0,1,A.k);v(B,n1,1,B.k);v(B,n1,-1,B.k);}}
   const d=new Float32Array(a),b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);
   const m=vao([[0,4,b,0,6,0],[1,2,b,0,6,4]]);m.n=d.length/6;m.b=b;return m;}
-function grow(R,out,x,y,a,w,k,o,depth=0){
+function grow(R,out,x,y,a,w,k,o,depth=0,lead=0){
   const p=[],kids=[],me=o.occ&&{},cell=(x,y)=>floor(x*o.oq)*8192+floor(y*o.oq);let da=0,steps=o.steps*(.6+.8*R())*(o.short?.62**depth:1),f=R()*9;
   for(let i=0;i<steps;i++){if(o.occ){const c=cell(x,y);let hit=false;if(i>(depth?14:3)&&!(o.clear&&o.clear(x,y)))for(const [u,v] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const z=o.occ.get(cell(x+u/o.oq*.7,y+v/o.oq*.7));if(z&&z!==me)hit=true;}if(hit)break;if(!o.occ.has(c))o.occ.set(c,me);}
     p.push({x,y,w:max(w,o.minw),k:o.solid?1:k*min(1,w/o.minw)*min(1,(steps-i)/10)});
     da+=(R()-.5)*o.kink;da*=.80;const t=o.dir(x,y,a);a+=da+t+sin(i*.55+f)*o.wave;x+=cos(a)*o.ds;y+=sin(a)*o.ds;w*=o.taper;
     if(o.stop(x,y))break;
-    if(depth<o.depth&&R()<o.branch){const q=[R,out,x,y,a+(R()<.5?-1:1)*(.45+.5*R()),w*(.55+.3*R()),k,o.kid||o,depth+1];if(o.later){if(i>5)kids.push(q);}else grow(...q);}}
+    if(depth<o.depth&&R()<o.branch){const q=[R,out,x,y,a+(R()<.5?-1:1)*(.45+.5*R()),w*(.55+.3*R()),k,o.kid||o,depth+1,w];if(o.later){if(i>5)kids.push(q);}else grow(...q);}}
   if(o.fadeIn&&!depth)for(let i=0;i<5&&i<p.length;i++)p[i].k*=i/5;
   if(o.occ&&p.length<(depth?7:o.minp||4))return;if(o.later)o.later.push(...kids);const n=min(o.solid?16:12,p.length>>1);for(let i=0;i<n;i++){const q=p[p.length-1-i],t=(i+.3)/n;if(o.solid){q.w=mix(.00031,q.w,Math.pow(t,.8));continue;}q.k*=min(1,t*1.6);q.w*=.35+.65*sqrt(t);} // ends thin away instead of stopping
-  if(p.length>2){p.sp=o.sp||1;out.push(p);}
+  if(p.length>2){p.sp=o.sp||1;p.lead=lead;out.push(p);}
 }
 const wrapA_=0,wrapA=d=>d-2*PI*Math.round(d/(2*PI));
 function scleraVessels(seed){
@@ -1194,27 +1201,30 @@ function skinVessels(seed){
 function fundusVessels(seed){
   // central artery and vein split at the disc into four arcades; arteries about 100 um, veins 130, both thinning down to the width of a capillary, where they open into the mesh
   const R=rng(seed),art=[],ven=[],oA=new Map(),oV=new Map(),oS=new Map(),later=[];const dx=-.262,dy=.030,mx=.100,my=-.012,Q2=110;
-  for(const [out,w0,off,sp] of [[art,.0044,.0,1],[ven,.0058,.14,-.8]])
-    for(const [a0,q] of [[1.15,1],[-1.15,1],[2.25,.8],[-2.25,.8],[.55,.36],[-.50,.36],[2.95,.4],[-2.85,.34]]){
-      const a=a0+off*(a0>0?1:-1)+(R()-.5)*.14;
+  // one artery and one vein rise through the cup, side by side; each splits up and down at once, and those halves split again toward nose and temple
+  for(const [out,w0,px,py,off,sp] of [[ven,.0060,dx+.004,dy-.002,.10,-.8],[art,.0047,dx-.012,dy+.002,.0,1]])for(const s of [1,-1]){
+    const W=w0*1.12,L=.050+.012*R(),lean=(out===art?-.006:.010)+.006*(R()-.5),st=[];for(let i=0;i<=12;i++){const t=i/12;st.push({x:px+(lean+.013)*t*t,y:py+s*(L*t-.0022),w:W*(1-.10*t),k:1});}
+    const at=t=>st[Math.round(t*12)],go=(a0,q,t,main)=>{const a=(a0+off*.6)*s+(R()-.5)*.12;
       // temporal vessels arc around the macula; everything else fans outward
-      const dir=(x,y,h)=>{const ux=x-mx,uy=y-my,r=hypot(ux,uy);if(x<dx+.05&&abs(a0)>2)return wrapA(atan2(y-dy,x-dx)-h)*.035;
+      const dir=(x,y,h)=>{const ux=x-mx,uy=y-my,r=hypot(ux,uy);if(x<dx+.05&&a0>2)return wrapA(atan2(y-dy,x-dx)-h)*.035;
         const side=y>dy?1:-1,tan=atan2(uy,ux)-side*PI/2,out=atan2(uy,ux),k=clamp((.36-r)/.25,-1,1);return wrapA(tan+side*k*.75-h)*(r<.18?.20:.055)+(r<.15?wrapA(out-h)*.05:0);};
-      const o={solid:1,later,clear:(x,y)=>hypot(x-dx,y-dy)<.095,steps:150,ds:.0085,kink:.10,wave:.034,taper:.986,minw:.00055,branch:.085,depth:3,short:1,sp,dir,stop:(x,y)=>hypot(x,y)>1||hypot(x-mx,y-my)<.052||x>.34&&abs(y-my)<.05};
-      grow(R,out,dx-.006+cos(a)*.004,dy+sin(a)*.004,a,w0*q,.95,{...o,fadeIn:1,occ:out===art?oA:oV,oq:42,kid:{...o,occ:oS,oq:Q2}});}
+      const o={solid:1,later,clear:(x,y)=>hypot(x-dx,y-dy)<.105,steps:150,ds:.0085,kink:.10,wave:.034,taper:.986,minw:.00055,branch:.085,depth:3,short:1,sp,dir,stop:(x,y)=>hypot(x,y)>1||hypot(x-mx,y-my)<.052||x>.34&&abs(y-my)<.05};
+      const q0=at(t),n=out.length;grow(R,out,q0.x,q0.y,main?a*.6+s*PI/2*.4:a,w0*q,.95,{...o,occ:out===art?oA:oV,oq:42,kid:{...o,occ:oS,oq:Q2}},0,main?0:q0.w);
+      if(main&&out.length>n){const p=out[out.length-1],z=[...st.slice(0,-1),...p];z.sp=p.sp;z.lead=.0031;out[out.length-1]=z;}};
+    go(1.12,1,1,true);go(2.20,.78,.72);go(.52,.34,.45);go(2.92,.40,.30);}
   const mark=l=>{for(const p of l)for(const q of p){const c=floor(q.x*Q2)*8192+floor(q.y*Q2);if(!oS.has(c))oS.set(c,p);}};mark(art);mark(ven);
   while(later.length)grow(...later.shift()); // side branches fill what the main arcades leave free
   // small branches run in from the arcades toward the fovea and stop at the capillary-free zone, half a millimetre across
   {const pick=(l,t)=>{let b=null,bd=9;for(const p of l)for(let i=4;i<p.length-6;i+=2){const q=p[i],d=hypot(q.x-mx,q.y-my);if(d<.13||d>.42||q.w<.0008)continue;const s=abs(wrapA(atan2(q.y-my,q.x-mx)-t))*.34+abs(d-.24)*.35;if(s<bd){bd=s;b=q;}}return b;};
   for(let i=0;i<30;i++){const t=i/30*2*PI+R()*.14;if(abs(wrapA(t-PI))<.30)continue;const l=i%2?art:ven,q=pick(l,t);if(!q)continue;const d=hypot(q.x-mx,q.y-my);
-    grow(R,l,q.x,q.y,atan2(my-q.y,mx-q.x)+(R()-.5)*.8,min(q.w*.7,.00135),.9,{solid:1,minp:10,later,steps:92,ds:.0042,kink:.15,wave:.05,taper:.984,minw:.00045,branch:.075,depth:2,short:1,sp:i%2?1:-.8,occ:oS,oq:Q2,dir:(x,y,h)=>wrapA(atan2(my-y,mx-x)-h)*.035,stop:(x,y)=>hypot(x-mx,y-my)<.0265});}}
+    grow(R,l,q.x,q.y,atan2(my-q.y,mx-q.x)+(R()-.5)*.8,min(q.w*.7,.00135),.9,{lead_:q.w,solid:1,minp:10,later,steps:92,ds:.0042,kink:.15,wave:.05,taper:.984,minw:.00045,branch:.075,depth:2,short:1,sp:i%2?1:-.8,occ:oS,oq:Q2,dir:(x,y,h)=>wrapA(atan2(my-y,mx-x)-h)*.035,stop:(x,y)=>hypot(x-mx,y-my)<.0265});}}
   while(later.length)grow(...later.shift());
   // where they begin: a branch that started out of nowhere is tied to the mesh at both ends
   const ends=[],wx=p=>p.reduce((m,q)=>max(m,q.w),0);for(const [l,p_] of [[art,1],[ven,0]])for(const p of l){const z=p[p.length-1];if(hypot(z.x,z.y)<.985){const y=p[max(0,p.length-4)],l=hypot(z.x-y.x,z.y-y.y)||1;ends.push({x:z.x+(z.x-y.x)/l*.0045,y:z.y+(z.y-y.y)/l*.0045,p:p_,path:p});}}
   const M=capNet([...art,...ven].filter(p=>wx(p)>.0016),ends);
   for(const e of ends)if(e.node!==undefined&&hypot(e.nx-e.x,e.ny-e.y)<.014)e.path.push({x:e.nx,y:e.ny,w:.00031,k:1});
   // a large vessel hands over to the small ones where it has thinned to about 18 um: both are drawn for a short stretch, one fading into the other
-  const T0=.00078,cut=l=>{const big=[],sm=[];for(const p of l){if(wx(p)<=.00098){sm.push(p);continue;}let i=p.length-1;while(i>0&&p[i].w<T0)i--;if(i>=p.length-3){big.push(p);continue;}const b=p.slice(0,min(i+4,p.length)).map(q=>({...q}));b.sp=p.sp;for(let j=0;j<3;j++)b[b.length-1-j].k=j/3;big.push(b);const s=p.slice(max(i-2,0));s.sp=p.sp;sm.push(s);}return [big,sm];},[ab,as]=cut(art),[vb,vs]=cut(ven);
+  const T0=.00078,cut=l=>{const big=[],sm=[];for(const p of l){if(wx(p)<=.00098){sm.push(p);continue;}let i=p.length-1;while(i>0&&p[i].w<T0)i--;if(i>=p.length-3){big.push(p);continue;}const b=p.slice(0,min(i+4,p.length)).map(q=>({...q}));b.sp=p.sp;b.lead=p.lead;for(let j=0;j<3;j++)b[b.length-1-j].k=j/3;big.push(b);const s=p.slice(max(i-2,0));s.sp=p.sp;sm.push(s);}return [big,sm];},[ab,as]=cut(art),[vb,vs]=cut(ven);
   return {M,sets:[[as,[0,0,1,0],2],[vs,[0,0,1,0],4],[vb,[0,1,0,0],1],[ab,[1,0,0,0],0]]};
 }
 // ---------- the same vessels again for one window: only what falls inside, redrawn as smooth curves around the window's own centre ----------
@@ -1245,7 +1255,7 @@ const PT={W:2048};
 // sets: [paths, mask, group]; returns the list ribWin draws from and the texture the cells ride on
 function pathTex(sets,ds){const L=[];let off=0;const d=[];for(const [paths,m,g] of sets)for(const p of paths){if(p.length<3)continue;const e=even(p,ds),n=e.length,x=new Float64Array(n),y=new Float64Array(n),w=new Float32Array(n),k=new Float32Array(n),E=new Float64Array(n);let a=1e9,c=1e9,b=-1e9,f=-1e9,wx=0;
     for(let i=0;i<n;i++){const q=e[i];x[i]=q.x;y[i]=q.y;w[i]=q.w;k[i]=q.k;E[i]=i*e.ds;wx=max(wx,q.w);a=min(a,q.x);c=min(c,q.y);b=max(b,q.x);f=max(f,q.y);d.push(q.x,q.y,q.w,q.k);}
-    L.push({n,x,y,w,k,e:E,m,g,mic:false,sp:p.sp||1,b:[a,c,b,f],off,ds:e.ds,wx,id:L.length});off+=n;}
+    L.push({n,x,y,w,k,e:E,m,g,mic:false,sp:p.sp||1,b:[a,c,b,f],off,ds:e.ds,wx,lead:(p.lead||0)*12000,id:L.length});off+=n;}
   const h=Math.ceil(off/PT.W),t=tex(PT.W,h,gl.RGBA32F,0,1),a=new Float32Array(PT.W*h*4);a.set(d);gl.bindTexture(gl.TEXTURE_2D,t.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,PT.W,h,gl.RGBA,gl.FLOAT,a);return {L,t};}
 
 // ---------- capillary mesh of the retina: a loose honeycomb about 80 um across ----------
@@ -1354,7 +1364,7 @@ void main(){int nk=uL.w,j=gl_InstanceID/nk,k=gl_InstanceID%nk;float fj=float(j),
   float e=(float(kk)+.5+.62*(h.x-.5)+h11(seed+3.))*sp+ph.y;
   float x=e/uE.z;int i=int(floor(x));float t=x-float(i);if(x<0.||x>float(uL.y-1)){gl_Position=vec4(9.,9.,9.,1.);return;}
   vec4 a=pt(i-1),b=pt(i),c=pt(i+1),d=pt(i+2);vec4 P=.5*(2.*b+(c-a)*t+(2.*a-5.*b+4.*c-d)*t*t+(3.*b-a-3.*c+d)*t*t*t);vec2 T=.5*((c.xy-a.xy)+2.*(2.*a.xy-5.*b.xy+4.*c.xy-d.xy)*t+3.*(3.*b.xy-a.xy-3.*c.xy+d.xy)*t*t);T=normalize(T*sign(uRr.z));
-  float R=P.z*12000.,lum=R*.90,want=max(1.,2.7*(2.*lum-9.6)/4.3),on=smoothstep(h.x*.92,h.x*.92+.08,want-rank)*smoothstep(0.,14.,min(x,float(uL.y-1)-x)*uE.z*12000.)*smoothstep(0.,.25,P.w);if(on<=.02){gl_Position=vec4(9.,9.,9.,1.);return;}
+  float R=P.z*12000.,lum=R*.90,want=max(1.,2.7*(2.*lum-9.6)/4.3),on=smoothstep(h.x*.92,h.x*.92+.08,want-rank)*smoothstep(0.,14.,min(x*uE.z*12000.-uPh[0].z*.55,(float(uL.y-1)-x)*uE.z*12000.))*smoothstep(0.,.25,P.w);if(on<=.02){gl_Position=vec4(9.,9.,9.,1.);return;}
   float kind=0.,sz=3.9*(.95+.09*h.y);vec2 half_=vec2(1.);float slim=smoothstep(6.2,4.4,lum);if(g.x<.0045&&slim<.5){kind=2.;sz=5.6;}else if(g.x>.978){kind=3.;sz=1.35;}else if(slim>.5)kind=1.;
   float wall=max(lum-sz*(kind==1.?1.:.55),0.);vec2 pos=P.xy+vec2(-T.y,T.x)*(s*wall+(g.y-.5)*min(wall,2.2))/12000.;
   float aa=kind==1.?atan(T.y,T.x):h.z*6.2832+uE.w*(g.z-.5)*2.;float tl=mix(.08,1.25,g.y*g.y)+.35*sin(uE.w*(.3+g.x)+h.x*6.3);D=normalize(vec3(cos(aa)*sin(tl),sin(aa)*sin(tl),cos(tl)));
@@ -1372,7 +1382,7 @@ void main(){float R=a.w*.86,kind=b.y>.5?2.:b.y>.1?3.:1.,sz=kind==3.?1.4:3.9;vec2
   gl_Position=vec4((a.xy+off*uB.zw),0.,1.);}`;
 // the inside of a large vessel, before its cells: covers whatever runs behind it
 const VS_LUM=`uniform highp sampler2D tPT;uniform ivec4 uL;uniform vec4 uB,uRr;out float s;out float A;vec4 pt(int i){i=clamp(i,0,uL.y-1)+uL.x;return texelFetch(tPT,ivec2(i%2048,i/2048),0);}
-void main(){int i=uL.z+gl_VertexID/2;s=float(gl_VertexID&1)*2.-1.;vec4 a=pt(i-1),b=pt(i),c=pt(i+1);vec2 T=normalize(c.xy-a.xy);A=smoothstep(3.5,8.,b.z*12000.)*b.w;vec2 p=b.xy+vec2(-T.y,T.x)*s*b.z*1.12;s*=1.12;gl_Position=vec4((p-uB.xy)*uB.zw,0.,1.);}`;
+void main(){int i=uL.z+gl_VertexID/2;s=float(gl_VertexID&1)*2.-1.;vec4 a=pt(i-1),b=pt(i),c=pt(i+1);vec2 T=normalize(c.xy-a.xy);A=smoothstep(3.5,8.,b.z*12000.)*b.w*(uL.w>0?smoothstep(.45,1.,float(i)*100./float(uL.w)):1.);vec2 p=b.xy+vec2(-T.y,T.x)*s*b.z*1.12;s*=1.12;gl_Position=vec4((p-uB.xy)*uB.zw,0.,1.);}`;
 const FS_LUM=`in float s;in float A;uniform vec4 uRr;out vec4 o;void main(){float d=sqrt(max(1.-s*s,0.));vec3 c=mix(vec3(.085,.003,.008),vec3(.170,.006,.006),uRr.y)*(.35+.75*d);o=vec4(sqrt(c)*A,A);}`;
 
 const CT={clk:0,rot:0,f:null,n:0};
@@ -1388,7 +1398,7 @@ function drawCells(set,box,px,to,dt,lamp){const cw=7.8/12000/px,lod=ss(6,13,cw);
   for(const p of set.L){const b=p.b,m=p.wx*1.2+.0008;if(b[0]>box.x+box.hx+m||b[2]<box.x-box.hx-m||b[1]>box.y+box.hy+m||b[3]<box.y-box.hy-m)continue;
     let i=0;const {n,x,y}=p,M=m+p.ds;while(i<n){while(i<n&&(abs(x[i]-box.x)>box.hx+M||abs(y[i]-box.y)>box.hy+M))i++;if(i>=n)break;const a=max(i-1,0);let wm=0;while(i<n&&abs(x[i]-box.x)<=box.hx+M&&abs(y[i]-box.y)<=box.hy+M){wm=max(wm,p.w[i]);i++;}const z=min(i,n-1);
       const R=p.wx*12000,lum=R*.90,N=max(1,Math.ceil(2.7*(2*lum-9.6)/4.3)),dir=p.sp<0?-1:1,art=p.g===1?.12:p.g===4?.30:p.g>=3?.75:1;
-      let pr=5;while(N%pr===0&&pr>1)pr=pr===5?7:pr===7?11:pr===11?13:1;if(N<5)pr=1;const L={tPT:set.t,uB:B,uRr:[px,art,dir*pr,(p.id*.618)%1],uLp:lp};if(wm*12000>3.5){use(P.lum,{...L,uL:[p.off,n,a,0]});gl.drawArrays(gl.TRIANGLE_STRIP,0,2*(z-a+1));}
+      let pr=5;while(N%pr===0&&pr>1)pr=pr===5?7:pr===7?11:pr===11?13:1;if(N<5)pr=1;const L={tPT:set.t,uB:B,uRr:[px,art,dir*pr,(p.id*.618)%1],uLp:lp};ph[2]=p.lead;if(wm*12000>3.5){use(P.lum,{...L,uL:[p.off,n,a,Math.round(p.lead/12000/p.ds*100)]});gl.drawArrays(gl.TRIANGLE_STRIP,0,2*(z-a+1));}
       const e0=a*p.ds,sp=R<6?SP*1.55:SP,nk=Math.ceil((z-a)*p.ds/sp)+2,v0=dir*(R<6?52:90+R*2.1)/12000;for(let c=0;c<8;c++){const q=CT.clk*v0*(c+.6)/8/sp,f=floor(q);ph[c*4]=((f%4096)+4096)%4096;ph[c*4+1]=(q-f)*sp;}
       use(P.lane,{...L,uL:[p.off,n,N,nk],uE:[e0,sp,p.ds,CT.rot],uPh:ph});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N*nk);CT.n+=N*nk;}}
   gl.disable(gl.BLEND);return lod;}
