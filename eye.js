@@ -108,20 +108,29 @@ void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec
 const LIGHT=`uniform sampler2DShadow tSK,tSC;uniform sampler2D tSKd,tSCd;uniform sampler2D tEnv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+.5)/n),t=float(i)*2.39996+a;return r*vec2(cos(t),sin(t));}
+#if HQ
+#define KB 10
+#define KF 18
+#define CF 10
+#else
+#define KB 5
+#define KF 7
+#define CF 4
+#endif
 /* contact-hardening shadow: blocker search, then a disc as wide as the penumbra */
 float shadowK(vec3 P,vec3 N){
   vec4 h=uSK*vec4(P+N*.010,1.);vec3 q=h.xyz*.5+.5;if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
   float a=6.283*fract(ign(gl_FragCoord.xy)+uMisc.w*.618),z=q.z-.0006,s=0.,c=0.;
-  for(int i=0;i<5;i++){float d=textureLod(tSKd,q.xy+vogel(i,5.,a)*.018,0.).r;if(d<z){s+=d;c+=1.;}}
+  for(int i=0;i<KB;i++){float d=textureLod(tSKd,q.xy+vogel(i,float(KB),a)*.018,0.).r;if(d<z){s+=d;c+=1.;}}
   if(c<.5)return 1.;
   float w=clamp((z-s/c)*8.*.16/5.2,.0007,.020);s=0.;
-  for(int i=0;i<7;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i,7.,a)*w,z),0.);
-  return s/7.;}
+  for(int i=0;i<KF;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i,float(KF),a)*w,z),0.);
+  return s/float(KF);}
 float shadowC(vec3 P,vec3 N){
   vec4 h=uSC*vec4(P+N*.012,1.);if(h.w<.05)return 1.;vec3 q=h.xyz/h.w*.5+.5;if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
   float a=6.283*fract(ign(gl_FragCoord.xy+7.)+uMisc.w*.618),z=q.z-.0009,s=0.;
-  for(int i=0;i<4;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i,4.,a)*.0042,z),0.);
-  return s*.25;}
+  for(int i=0;i<CF;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i,float(CF),a)*.0042,z),0.);
+  return s/float(CF);}
 /* hairs are thinner than any penumbra: one filtered tap */
 float shadowKh(vec3 P,vec3 N){vec4 h=uSK*vec4(P+N*.010,1.);vec3 q=h.xyz*.5+.5;return any(greaterThan(abs(q-.5),vec3(.499)))?1.:textureLod(tSK,vec3(q.xy,q.z-.0006),0.);}
 float shadowCh(vec3 P,vec3 N){vec4 h=uSC*vec4(P+N*.012,1.);if(h.w<.05)return 1.;vec3 q=h.xyz/h.w*.5+.5;return any(greaterThan(abs(q-.5),vec3(.499)))?1.:textureLod(tSC,vec3(q.xy,q.z-.0009),0.);}
@@ -217,19 +226,29 @@ const FS_MSKIN=`in vec3 P,N;flat in int S;layout(location=0) out vec4 o;void mai
 const FS_MLASH=`in vec3 P,T;in vec3 W;in vec2 U;flat in vec3 K;layout(location=0) out vec4 o;void main(){o=vec4(vec3(.018,.011,.008)*(1.+U.x),1.);}`;
 
 // ---------- lens and film ----------
-const FS_COC=`in vec2 v;out vec4 o;uniform sampler2D tS;
-float coc(float z){return clamp((z-uCamF.w)*uRes.z,-26.,26.);}
+// blur is measured in pixels, so its limits grow with the drawing size
+const BLUR=`#define RS max(1.,uRes.y/1440.)
+#if HQ
+#define DN 64
+#define FN 14
+#else
+#define DN 23
+#define FN 8
+#endif
+`;
+const FS_COC=BLUR+`in vec2 v;out vec4 o;uniform sampler2D tS;
+float coc(float z){return clamp((z-uCamF.w)*uRes.z,-26.*RS,26.*RS);}
 void main(){vec2 e=.5/vec2(textureSize(tS,0));vec4 a=texture(tS,v+e*vec2(-1,-1)),b=texture(tS,v+e*vec2(1,-1)),c=texture(tS,v+e*vec2(-1,1)),d=texture(tS,v+e);  vec4 w=1./(1.+vec4(max(a.r,max(a.g,a.b)),max(b.r,max(b.g,b.b)),max(c.r,max(c.g,c.b)),max(d.r,max(d.g,d.b))));
   vec3 s=(a.rgb*w.x+b.rgb*w.y+c.rgb*w.z+d.rgb*w.w)/dot(w,vec4(1));
   float n=max(max(a.a,b.a),max(c.a,d.a));o=vec4(min(max(s,0.),vec3(400.)),coc(n)*.5);}`;
-const FS_DOF=`in vec2 v;out vec4 o;uniform sampler2D tC;
+const FS_DOF=BLUR+`in vec2 v;out vec4 o;uniform sampler2D tC;
 void main(){vec2 px=1./vec2(textureSize(tC,0));vec4 c=textureLod(tC,v,0.);float cc=abs(c.a);vec3 s=c.rgb;float w=1.,mx=cc;
-  float R=13.;for(int i=1;i<23;i++){float f=float(i),r=sqrt(f/23.)*R,a=f*2.39996323;vec4 t=textureLod(tC,v+vec2(cos(a),sin(a))*r*px,0.);
+  float R=13.*RS;for(int i=1;i<DN;i++){float f=float(i),r=sqrt(f/float(DN))*R,a=f*2.39996323;vec4 t=textureLod(tC,v+vec2(cos(a),sin(a))*r*px,0.);
     float k=abs(t.a);if(t.a<c.a+.5)k=min(k,cc*1.6);float q=smoothstep(r-1.2,r+1.2,k);s+=t.rgb*q;w+=q;mx=max(mx,k*step(.5,q)*step(c.a,t.a));}
   o=vec4(s/w,mx);}`;
 // second, smaller disc closes the gaps between the first one's taps
-const FS_FILL=`in vec2 v;out vec4 o;uniform sampler2D tC;void main(){vec2 px=1./vec2(textureSize(tC,0));vec4 c=textureLod(tC,v,0.);float r=c.a*.27;vec3 s=c.rgb;float w=1.;
-  if(r>.35)for(int i=0;i<8;i++){float a=float(i)*2.39996+.7,k=sqrt((float(i)+.7)/8.)*r;vec4 t=textureLod(tC,v+vec2(cos(a),sin(a))*k*px,0.);float q=smoothstep(.2,.7,t.a/max(c.a,.01));s+=t.rgb*q;w+=q;}
+const FS_FILL=BLUR+`in vec2 v;out vec4 o;uniform sampler2D tC;void main(){vec2 px=1./vec2(textureSize(tC,0));vec4 c=textureLod(tC,v,0.);float r=c.a*1.3/sqrt(float(DN));vec3 s=c.rgb;float w=1.;
+  if(r>.35)for(int i=0;i<FN;i++){float a=float(i)*2.39996+.7,k=sqrt((float(i)+.7)/float(FN))*r;vec4 t=textureLod(tC,v+vec2(cos(a),sin(a))*k*px,0.);float q=smoothstep(.2,.7,t.a/max(c.a,.01));s+=t.rgb*q;w+=q;}
   o=vec4(s/w,c.a);}`;
 const FS_DOWN=`in vec2 v;out vec4 o;uniform sampler2D tS;uniform float uFirst;
 vec3 S(vec2 u){vec3 c=min(max(texture(tS,u).rgb,0.),vec3(240.));return uFirst>.5?c/(1.+max(c.r,max(c.g,c.b))*.04):c;}
@@ -242,11 +261,15 @@ void main(){vec2 e=1./vec2(textureSize(tS,0));vec3 a=texture(tS,v).rgb*4.;
   a+=(texture(tS,v+vec2(e.x,0)).rgb+texture(tS,v-vec2(e.x,0)).rgb+texture(tS,v+vec2(0,e.y)).rgb+texture(tS,v-vec2(0,e.y)).rgb)*2.;
   a+=texture(tS,v+e).rgb+texture(tS,v-e).rgb+texture(tS,v+vec2(e.x,-e.y)).rgb+texture(tS,v+vec2(-e.x,e.y)).rgb;
   o=vec4(mix(texture(tB,v).rgb,a/16.,uK),1);}`;
-const FILM=`in vec2 v;out vec4 o;uniform sampler2D tS,tD,tB;
-uniform float uSh;
-vec3 scene(vec2 u){vec4 s=texture(tS,u);if(uSh>.01){vec2 e=1./vec2(textureSize(tS,0));vec3 a=texture(tS,u+vec2(e.x,0.)).rgb,b=texture(tS,u-vec2(e.x,0.)).rgb,c=texture(tS,u+vec2(0.,e.y)).rgb,d=texture(tS,u-vec2(0.,e.y)).rgb,mn=min(min(a,b),min(c,d)),mx=max(max(a,b),max(c,d));s.rgb=clamp(s.rgb+(s.rgb-(a+b+c+d)*.25)*uSh,min(mn,s.rgb),max(mx,s.rgb));}vec4 d=texture(tD,u);float c=max(abs(clamp((s.a-uCamF.w)*uRes.z,-26.,26.))*.5,d.a);
+const FILM=BLUR+`in vec2 v;out vec4 o;uniform sampler2D tS,tD,tB;
+uniform float uSh,uSS;
+// drawn larger than the screen: every screen pixel is a weighted average of the drawn ones, bright glints held back so edges stay smooth
+vec4 shrink(vec2 u){vec2 z=vec2(textureSize(tS,0)),p=u*z;ivec2 b=ivec2(floor(p)),m=ivec2(z)-1;vec4 s=vec4(0);float w=0.;
+  for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 i=b+ivec2(x,y);vec2 d=(vec2(i)+.5-p)/uSS;vec4 t=texelFetch(tS,clamp(i,ivec2(0),m),0);t.rgb=max(t.rgb,0.);float k=exp(-dot(d,d)*3.4)*step(dot(d,d),1.3);s+=vec4(t.rgb/(1.+max(t.r,max(t.g,t.b))*.35),t.a)*k;w+=k;}
+  s/=w;s.rgb/=max(1.-max(s.r,max(s.g,s.b))*.35,.02);return s;}
+vec3 scene(vec2 u){vec4 s=uSS>1.1?shrink(u):texture(tS,u);if(uSh>.01){vec2 e=1./vec2(textureSize(tS,0));vec3 a=texture(tS,u+vec2(e.x,0.)).rgb,b=texture(tS,u-vec2(e.x,0.)).rgb,c=texture(tS,u+vec2(0.,e.y)).rgb,d=texture(tS,u-vec2(0.,e.y)).rgb,mn=min(min(a,b),min(c,d)),mx=max(max(a,b),max(c,d));s.rgb=clamp(s.rgb+(s.rgb-(a+b+c+d)*.25)*uSh,min(mn,s.rgb),max(mx,s.rgb));}vec4 d=texture(tD,u);float c=max(abs(clamp((s.a-uCamF.w)*uRes.z,-26.*RS,26.*RS))*.5,d.a);
   return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
-vec3 plain(vec2 u){vec4 s=texture(tS,u);vec4 d=texture(tD,u);float c=max(abs(clamp((s.a-uCamF.w)*uRes.z,-26.,26.))*.5,d.a);return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
+vec3 plain(vec2 u){vec4 s=texture(tS,u);vec4 d=texture(tD,u);float c=max(abs(clamp((s.a-uCamF.w)*uRes.z,-26.*RS,26.*RS))*.5,d.a);return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
 vec3 tone(vec3 x){ // filmic curve with a soft highlight desaturation
   float p=max(x.r,max(x.g,x.b));x=mix(x,vec3(dot(x,vec3(.25,.6,.15))),.55*smoothstep(1.5,14.,p));
   x*=.92;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return sat(a/b);}
@@ -266,7 +289,13 @@ vec3 L(float px){float l=lv(px);vec2 e=.35*exp2(l)/vec2(textureSize(tDc,0));vec4
 void main(){vec4 s=texture(tS,v),d=texture(tD0,v);vec3 c=dec(s.rgb);
   if(d.a>.003){float u=uRes.y/(2.*uCamU.w*7.15)/12.; // pixels per millimetre
     vec3 n=d.rgb/d.a;vec3 k=n*vec3(.10,.24,.36);
-    k+=L(.080*u)*vec3(.143,.215,.289)+L(.22*u)*vec3(.150,.316,.324)+L(.433*u)*vec3(.207,.198,.024)+L(.753*u)*vec3(.180,.027,.003)+G(1.5*u)*vec3(.220,.004,0.);c+=k*d.a;}
+    
+#if HQ
+    k+=G(.080*u)*vec3(.143,.215,.289)+G(.22*u)*vec3(.150,.316,.324)+G(.433*u)*vec3(.207,.198,.024)+G(.753*u)*vec3(.180,.027,.003)+G(1.41*u)*vec3(.170,.004,0.)+G(2.72*u)*vec3(.050,0.,0.);
+#else
+    k+=L(.080*u)*vec3(.143,.215,.289)+L(.22*u)*vec3(.150,.316,.324)+L(.433*u)*vec3(.207,.198,.024)+L(.753*u)*vec3(.180,.027,.003)+G(1.5*u)*vec3(.220,.004,0.);
+#endif
+    c+=k*d.a;}
   o=vec4(min(c,vec3(400.)),s.a);}`;
 
 const FS_FILM=FILM.replace('x*=.92;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return sat(a/b);','x*=.86;vec3 a=x*(2.40*x+.075),b=x*(2.36*x+.62)+.155;return sat(a/b);')+`void main(){vec2 q=v-.5;float asp=uRes.x/uRes.y;float r2=dot(q*vec2(asp,1.),q*vec2(asp,1.));
@@ -635,8 +664,13 @@ const tq=gl.getExtension('EXT_disjoint_timer_query_webgl2');
 const coarse=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const GPU_NAME=(()=>{const d=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(d?d.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');})();
 const LITE=coarse||/swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU_NAME);
-const Q=Object.assign(LITE?{iris:2048,skin:2048,tile:1024,mir:256,cube:512,rain:1024,vein:2048,env:1024,shadow:1024,gx:300,gm:200,px:9e5,max:1}:{iris:4096,skin:4096,tile:2048,mir:512,cube:1024,rain:2048,vein:4096,env:2048,shadow:2048,gx:560,gm:260,px:2.6e6,max:1.45},self.EYE_Q||{});
-Q.skin=Math.min(Q.skin,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+// how far to go: ?fast and ?max in the address override the guess; a lost context steps down one level by itself
+let DOWN=0;try{DOWN=+(sessionStorage.eyeDown||0);}catch{}
+const ULTRA=!LITE&&!DOWN&&!/[?&]fast/.test(location.search)&&(/[?&]max/.test(location.search)||/RTX (?:PRO |A)?\d{4}|Radeon(?:\(TM\))? RX [679]\d{3}|Arc\(TM\) [AB][57]\d0|Apple M\d (?:Pro|Max|Ultra)/i.test(GPU_NAME));
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();let again=false;try{if(DOWN<2){sessionStorage.eyeDown=DOWN+1;again=true;}}catch{}if(again)location.reload();else cv.remove();});
+const Q=Object.assign(LITE||DOWN>1?{iris:2048,skin:2048,tile:1024,mir:256,cube:512,rain:1024,vein:2048,env:1024,shadow:1024,gx:300,gm:200,px:9e5,max:1}:{iris:4096,skin:4096,tile:2048,mir:512,cube:1024,rain:2048,vein:4096,env:2048,shadow:2048,gx:560,gm:260,px:2.6e6,max:1.2},
+  ULTRA?{hq:1,iris:8192,skin:8192,alb:8192,tile:4096,mir:2048,vein:8192,env:4096,shadow:4096,fund:4096,fb:4096,gx:900,gm:640,px:20.5e6,max:2}:{},self.EYE_Q||{});
+{const m=gl.getParameter(gl.MAX_TEXTURE_SIZE);for(const k of ['skin','iris','vein','alb','tile'])if(Q[k])Q[k]=Math.min(Q[k],m);}
 const progs=[];
 // lit shaders read their noise from two small textures instead of computing it for every pixel
 const NOISE_T=`uniform sampler2D tNz,tFb;
@@ -650,13 +684,13 @@ const FS_FB=`in vec2 v;out vec4 o;float pn(vec2 p,float n){vec2 i=floor(p),f=p-i
 void main(){vec2 p=v*32.;float a=.5,s=0.,n=32.;for(int k=0;k<5;k++){s+=a*pn(p,n);p*=2.;n*=2.;a*=.5;}o=vec4(s);}`;
 let _cf=null;const commonFast=()=>_cf||(_cf=COMMON.replace(/float vn\(vec2 p\)\{[^]*?\n[^]*?\}\n/,'').replace(/float fbm\(vec2 p\)\{.*\n/,'').replace('#define PI ',NOISE_T+'#define PI '));
 const NZ={t:null,f:null};
-function bakeNoise(){const a=prog(VS_QUAD,FS_NZ),b=prog(VS_QUAD,FS_FB);ready(a);ready(b);NZ.t=tex(256,256,gl.R16F,0,0,1);into(fbo([NZ.t]));use(a,{});quad();NZ.f=tex(1024,1024,gl.R16F,0,0,1);into(fbo([NZ.f]));use(b,{});quad();}
+function bakeNoise(){const a=prog(VS_QUAD,FS_NZ),b=prog(VS_QUAD,FS_FB);ready(a);ready(b);NZ.t=tex(256,256,gl.R16F,0,0,1);into(fbo([NZ.t]));use(a,{});quad();{const n=Q.fb||1024;NZ.f=tex(n,n,gl.R16F,0,0,1);}into(fbo([NZ.f]));use(b,{});quad();}
 // big one-off textures are drawn in tiles, so the graphics card is never busy for long
 function quadT(w,h,k=4){gl.enable(gl.SCISSOR_TEST);const a=Math.ceil(w/k),b=Math.ceil(h/k);for(let i=0;i<k*k;i++){gl.scissor((i%k)*a,Math.floor(i/k)*b,a,b);quad();gl.flush();}gl.disable(gl.SCISSOR_TEST);}
 function prog(vs,fs){
   const fast=/shadowK\(|\/\*fast\*\//.test(fs);
   const p=gl.createProgram();
-  for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\n'+(fast&&t===gl.FRAGMENT_SHADER?commonFast():COMMON)+s);gl.compileShader(h);gl.attachShader(p,h);}
+  for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\n#define HQ '+(Q.hq|0)+'\n'+(fast&&t===gl.FRAGMENT_SHADER?commonFast():COMMON)+s);gl.compileShader(h);gl.attachShader(p,h);}
   gl.linkProgram(p);const o={p,u:null};progs.push(o);return o;
 }
 function ready(o){
@@ -683,7 +717,7 @@ function tex(w,h,fmt,mips,near,rep){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,near?gl.NEAREST:mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,near?gl.NEAREST:gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   if(rep){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);}
-  if(mips&&aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+  if(mips&&aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Q.hq?16:8);
   return {t,w,h};
 }
 function fbo(cols,depth){
@@ -728,7 +762,7 @@ function skinMesh(gx){const p=[],ix=[];let base=0;
   return vao([[0,3,new Float32Array(p)]],u32(ix));}
 // triangles smaller than a few pixels cost several times their share, so the mesh only gets finer when you zoom in
 const mSkinHi=skinMesh(Q.gx),mSkinMid=skinMesh(Q.gm),mSkinLo=skinMesh(120);
-const sheet=(a,b)=>{const g=grid(a,b,0);return vao([[0,3,new Float32Array(g.p)]],u32(g.ix));},mFloorHi=sheet(220,130),mFloorMid=sheet(80,46),mGlobe=sheet(56,44);
+const sheet=(a,b)=>{const g=grid(a,b,0);return vao([[0,3,new Float32Array(g.p)]],u32(g.ix));},mFloorHi=sheet(220,130),mFloorMid=Q.hq?mFloorHi:sheet(80,46),mGlobe=Q.hq?sheet(96,80):sheet(56,44);
 function hairMesh(list,seg){const g=[],ix=[];for(let i=0;i<=seg;i++){g.push(i/seg,-1,i/seg,1);if(i<seg){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2);}}
   const d=new Float32Array(list.flat()),b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);
   const m=vao([[0,2,new Float32Array(g)],[1,4,b,1,12,0],[2,4,b,1,12,4],[3,4,b,1,12,8]],u32(ix));m.count=list.length;return m;}
@@ -825,19 +859,19 @@ const THEME={presets:IRIS.length,seed:41.7,frame:.80,dof:12,clickLight:true,key:
     return [
       ()=>{T.env=tex(Q.env,Q.env,gl.RGBA16F,1);into(fbo([T.env]));use(P.env,{});quad();mips(T.env);T.mir=tex(Q.mir,Q.mir,gl.RGBA16F,1);T.mirF=fbo([T.mir],tex(Q.mir,Q.mir,gl.DEPTH_COMPONENT24,0,1));},
       ()=>{T.eye={tVe:veins(scleraVessels(17),Q.vein,1/1.75)};},
-      ()=>{vs=veins(skinVessels(5),n>>1,2/4.4);vf=veins(fundusVessels(3),2048,1);},
+      ()=>{vs=veins(skinVessels(5),n>>1,2/4.4);vf=veins(fundusVessels(3),Q.fund||2048,1);},
       ()=>{tF=tex(n,n,gl.R16F,1);const k=.0034; // half width, depth, length
         strokes(tF,[[14000,0,.40,.0034,k*.95,.19,0],[13000,1.02,.40,.0032,k*.85,.16,0],[13000,-1.02,.40,.0032,k*.85,.16,0],[11000,1.57,.6,.0028,k*.55,.09,0],
           [24000,0,.6,.0017,k*.34,.11,0],[20000,.80,.6,.0016,k*.30,.10,0],[20000,-.80,.6,.0016,k*.30,.10,0],[26000,0,.45,.0022,k*.62,.16,1],[20000,1.57,.7,.0018,k*.44,.075,1]]);},
       ()=>{tC=tex(n>>1,n>>1,gl.R16F,1);strokes(tC,[[420,0,.22,.0080,.0044,.50,1],[90,0,.35,.0130,.0036,.60,0],[520,0,.50,.0052,.0032,.26,0],[200,1.35,.5,.0060,.0022,.22,0],[46,0,.16,.0095,.0062,.62,2]]);},
       ()=>{tP=tex(n,n,gl.RGBA16F,1);const d=new Float32Array(pit.flat()),b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);const v=vao([[0,4,b,1,8,0],[1,4,b,1,8,4]]);
         into(fbo([tP]));gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);use(P.pit,{});gl.bindVertexArray(v.v);gl.drawArraysInstanced(gl.TRIANGLES,0,6,pit.length);gl.disable(gl.BLEND);mips(tP);},
-      ()=>{tH=tex(n,n,gl.R16F,1);into(fbo([tH]));use(P.skinH,{tF,tC,tP});quadT(n,n);mips(tH);drop(tF,tC);},
-      ()=>{const N=tex(n,n,gl.RGBA16F,1),a=tex(n>>1,n>>1,gl.RGBA8,1);into(fbo([N]));use(P.skinN,{tH,tV:vs,tP});gl.drawBuffers([gl.COLOR_ATTACHMENT0]);quadT(n,n);
-        const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,a.t,0);gl.drawBuffers([gl.NONE,gl.COLOR_ATTACHMENT1]);gl.viewport(0,0,a.w,a.h);quadT(a.w,a.h);
+      ()=>{tH=tex(n,n,gl.R16F,1);into(fbo([tH]));use(P.skinH,{tF,tC,tP});quadT(n,n,Q.hq?8:4);mips(tH);drop(tF,tC);},
+      ()=>{const N=tex(n,n,gl.RGBA16F,1),na=Q.alb||n>>1,a=tex(na,na,gl.RGBA8,1);into(fbo([N]));use(P.skinN,{tH,tV:vs,tP});gl.drawBuffers([gl.COLOR_ATTACHMENT0]);quadT(n,n,Q.hq?8:4);
+        const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,a.t,0);gl.drawBuffers([gl.NONE,gl.COLOR_ATTACHMENT1]);gl.viewport(0,0,a.w,a.h);quadT(a.w,a.h,Q.hq?8:4);
         mips(N);mips(a);T.skin={tN:N,tA:a};drop(tH,vs,tP);},
       ()=>{const c=tex(Q.tile,Q.tile,gl.RGBA16F,1,0,1);into(fbo([c]));use(P.cell,{uTile:Q.tile});quadT(Q.tile,Q.tile);mips(c);T.skin.tD=c;},
-      ()=>{const t=tex(2048,2048,gl.RGBA16F,1);into(fbo([t]));use(P.fund,{tV:vf});quad();mips(t);T.eye.tFu=t;drop(vf);},
+      ()=>{const t=tex(Q.fund||2048,Q.fund||2048,gl.RGBA16F,1);into(fbo([t]));use(P.fund,{tV:vf});quad();mips(t);T.eye.tFu=t;drop(vf);},
       ()=>{const f=[]; // vellus hair rises out of some of the pores
         for(const [x,y,L] of pores){if(R()>.42||abs(x)>2.15)continue;let s,b;if(y>crJ(x)+.02){s=1;const t=(y-crJ(x))/(2.7-crJ(x));b=(-.25+sqrt(.0625+3*t))/1.5;}else if(y>upB(x)){if(abs(x+.2)>1.1)continue;s=0;b=y-upB(x);}else{s=2;const e=loB(x)-y;if(e<.10)continue;const t=(e-.056)/(2.7+loB(x)-.056);b=.22+.78*(-.3+sqrt(.09+2.8*t))/1.4;}
           const dn=s===2?-1:1,a=(x>-.15?0:PI)+(x>-.15?1:-1)*dn*(.35+.7*R())*(s===1?.6:1);f.push([x,b,s,(.035+.075*R()*R())*mix(1,.6,L),a+(R()-.5)*.5,.35+.5*R(),R()*6.28,R(),0,0,0,0]);}
@@ -896,7 +930,7 @@ function targets(){
   if(RT)for(const k of RT.kill)k();
   const kill=[],tx=(...a)=>{const t=tex(...a);kill.push(()=>gl.deleteTexture(t.t));return t;},fb=c=>{const f=fbo(c);kill.push(()=>gl.deleteFramebuffer(f.f));return f;};
   const ms=gl.createFramebuffer(),rc=gl.createRenderbuffer(),rd=gl.createRenderbuffer();kill.push(()=>{gl.deleteFramebuffer(ms);gl.deleteRenderbuffer(rc);gl.deleteRenderbuffer(rd);});
-  const n=min(Q.msaa||4,(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[0])[0]||0);
+  const n=min(scale>2.01?2:Q.msaa||4,(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[0])[0]||0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,rc);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.RGBA16F,w,h);
   gl.bindRenderbuffer(gl.RENDERBUFFER,rd);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.DEPTH_COMPONENT24,w,h);
   gl.bindFramebuffer(gl.FRAMEBUFFER,ms);const r2=gl.createRenderbuffer();kill.push(()=>gl.deleteRenderbuffer(r2));gl.bindRenderbuffer(gl.RENDERBUFFER,r2);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.RGBA16F,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,rc);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.RENDERBUFFER,r2);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rd);
@@ -1039,32 +1073,37 @@ function render(){
   gl.bindTexture(gl.TEXTURE_2D,RT.dc.t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_BASE_LEVEL,0);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,RT.nl-1);
   pass(P.sss,RT.m,{tS:RT.s.c[0],tD0:RT.df.c[0],tDc:RT.dc});
   pass(P.coc,RT.c,{tS:RT.m.c[0]});pass(P.dof,RT.d,{tC:RT.c.c[0]});pass(P.fill,RT.e,{tC:RT.d.c[0]});
-  pass(P.film,null,{uSh:.55*ss(1.05,.60,scale),tS:RT.m.c[0],tD:RT.e.c[0]});
+  pass(P.film,null,{uSh:.55*ss(1.05,.60,scale),uSS:RT.w/W,tS:RT.m.c[0],tD:RT.e.c[0]});
 }
 function step(dt){for(let n=max(1,Math.ceil(dt/.006)),i=0;i<n;i++){const h=dt/n;S.t+=h;moveGaze(h);moveLids(h);moveBody(h);}
   if(S.awake)S.boot=min(1,S.boot+dt/1.4);S.frame++;}
 
-// ---------- pacing: start light, climb while the graphics card has room, never queue up frames ----------
+// ---------- pacing: as many pixels as the graphics card can draw at a smooth rate ----------
 const soft=/swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU_NAME);
-const STEPS=[.22,.27,.33,.40,.48,.57,.67,.80,1,1.2,1.45];
-const gov={ref:16.7,iv:[],gpu:0,q:[],n:0,wait:20,cap:99,up:0,fps:0,k:0};
+const STEPS=[.22,.27,.33,.40,.48,.57,.67,.80,1,1.2,1.45,1.7,2,2.4,3],ONE=STEPS.indexOf(1);
+const gov={ref:16.7,iv:[],gpu:0,g:[],q:[],k:0,top:0,settle:1.6,cap:99,capT:0,hold:5,fps:0,man:false};
 const snap=s=>{let b=0;STEPS.forEach((x,i)=>{if(x<=s+.001)b=i;});return b;};
-function govStart(){resize();const px=W*H;gov.k=Q.fixed?8:snap(sqrt((soft?9e4:Q.px)/px));if(!Q.fixed)gov.k=min(gov.k,8);scale=Q.fixed?1:STEPS[gov.k];}
+const fits=k=>max(W,H)*STEPS[k]<=min(16384,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+function setScale(k){gov.k=k;scale=STEPS[k];gov.iv=[];gov.g=[];gov.gpu=0;gov.settle=.5;}
+function govTop(){let k=snap(min(Q.max,max(1,sqrt(Q.px/(W*H)))));while(k>0&&!fits(k))k--;return k;}
+function govStart(){resize();setScale(Q.fixed?ONE:Q.hq?govTop():min(ONE,snap(sqrt(Q.px/(W*H)))));if(Q.scale)scale=Q.scale;gov.settle=1.6;}
 const budget=()=>max(gov.ref,4.1);
-function govern(ms){ // ms: time since the last drawn frame
-  gov.fps=gov.fps?mix(gov.fps,1000/ms,.06):1000/ms;if(Q.fixed)return;gov.iv.push(ms);if(gov.iv.length>24)gov.iv.shift();gov.wait-=ms>45?5:1;if(gov.wait>0||gov.iv.length<(ms>45?2:6))return;
-  const s=[...gov.iv].sort((a,b)=>a-b),med=s[s.length>>1],T=max(gov.ref,5.5),load=gov.gpu?max(gov.gpu/(T*.68),med>T*1.6&&gov.gpu>T*.5?med/T:0):med/(max(gov.ref,5.5)*1.12);
-  const set=k=>{gov.k=k;scale=STEPS[k];gov.wait=14;gov.up=0;gov.iv=[];gov.gpu=0;};
-  if(load>1.05&&gov.k>0){let k=min(gov.k-1,snap(scale*sqrt(1/load)));gov.cap=gov.k-1;gov.capT=S.t;gov.hold=min((gov.hold||8)*3,600);set(max(0,k));}
-  else if(load<(gov.gpu?.62:.97)){if(gov.cap<99&&S.t-gov.capT>gov.hold)gov.cap=99;const nk=gov.k+1;if(++gov.up>10&&nk<STEPS.length&&STEPS[nk]<=Q.max&&nk<=gov.cap&&(STEPS[nk]<=1||gov.gpu&&load<.40)&&(!gov.gpu||load*(STEPS[nk]/scale)**2<.95))set(nk);}
-  else gov.up=0;}
+// Only what reaches the screen counts: a run of late frames lowers the size, steady ones raise it again. The card's own timer is used to predict, never to cut.
+function govern(ms){
+  gov.fps=gov.fps?mix(gov.fps,1000/ms,.06):1000/ms;if(Q.fixed||gov.man)return;
+  gov.settle-=ms/1000;if(gov.settle>0)return;gov.iv.push(ms);if(gov.iv.length>45)gov.iv.shift();const n=gov.iv.length;if(n<(ms>60?5:30))return;
+  const med=[...gov.iv].sort((a,b)=>a-b)[n>>1],top=govTop(),limit=max(21,gov.ref*1.3);
+  if(gov.k>top)setScale(top);
+  else if(med>limit&&gov.k>0){gov.cap=gov.k-1;gov.capT=S.t;gov.hold=min(gov.hold*2,60);setScale(max(0,gov.k-4,min(gov.k-1,snap(scale*sqrt(16/med)))));}
+  else if(gov.k<top&&med<max(16.9,gov.ref*1.1)){if(gov.cap<99&&S.t-gov.capT>gov.hold)gov.cap=99;const nk=gov.k+1,want=gov.gpu?gov.gpu*(STEPS[nk]/scale)**2:0;if(nk<=gov.cap&&want<17)setScale(nk);}}
 function timeGPU(fn){
   if(!tq||S.frame%3||gov.q.length>3){fn();return;}
   const q=gl.createQuery();gl.beginQuery(tq.TIME_ELAPSED_EXT,q);fn();gl.endQuery(tq.TIME_ELAPSED_EXT);gov.q.push([q,scale]);
-  while(gov.q.length&&gl.getQueryParameter(gov.q[0][0],gl.QUERY_RESULT_AVAILABLE)){const [x,sc]=gov.q.shift();if(sc===scale&&!gl.getParameter(tq.GPU_DISJOINT_EXT)){const m=gl.getQueryParameter(x,gl.QUERY_RESULT)/1e6;if(m>.05)gov.gpu=gov.gpu?mix(gov.gpu,m,.25):m;}gl.deleteQuery(x);}
+  while(gov.q.length&&gl.getQueryParameter(gov.q[0][0],gl.QUERY_RESULT_AVAILABLE)){const [x,sc]=gov.q.shift();if(sc===scale&&!gl.getParameter(tq.GPU_DISJOINT_EXT)){const m=gl.getQueryParameter(x,gl.QUERY_RESULT)/1e6;if(m>.05){gov.g.push(m);if(gov.g.length>11)gov.g.shift();gov.gpu=[...gov.g].sort((a,b)=>a-b)[gov.g.length>>2];}}gl.deleteQuery(x);}
 }
+function nudge(d){if(!d){gov.man=false;gov.cap=99;gov.hold=5;setScale(Q.hq?govTop():min(gov.k,ONE));}else{const k=clamp(gov.k+d,3,STEPS.length-1);if(k!==gov.k&&fits(k)){setScale(k);gov.man=true;}}if(!box)toggleStats();box.t=0;}
 // P shows the numbers: handy when something feels slow
-let box=null;function stats(){if(!box)return;if(S.t<box.t)return;box.t=S.t+.25;box.textContent=GPU_NAME.replace(/^ANGLE \(|\)$/g,'').slice(0,90)+(soft?'  << no graphics card in use: turn on hardware acceleration in the browser settings':'')+`\n${gov.fps.toFixed(0)} fps, graphics card ${gov.gpu?gov.gpu.toFixed(1)+' ms':'time not available'}, drawing ${RT.w} x ${RT.h} for ${W} x ${H}`;}
+let box=null;function stats(){if(!box)return;if(S.t<box.t)return;box.t=S.t+.25;box.textContent=GPU_NAME.replace(/^ANGLE \(|\)$/g,'').slice(0,90)+(soft?'  << no graphics card in use: turn on hardware acceleration in the browser settings':'')+`\n${gov.fps.toFixed(0)} fps, graphics card ${gov.gpu?gov.gpu.toFixed(1)+' ms':'time not available'}, drawing ${RT.w} x ${RT.h} for a ${W} x ${H} screen (${scale}x${gov.man?', set by hand':''})\n+ and - change the resolution, 0 is automatic, P hides this`;}
 function toggleStats(){if(box){box.remove();box=null;return;}box=document.createElement('pre');box.t=0;box.style.cssText='position:absolute;left:12px;top:10px;margin:0;color:#fff;font:13px/1.5 ui-monospace,Consolas,monospace;text-shadow:0 0 4px #000,0 1px 2px #000;pointer-events:none;white-space:pre-wrap';document.body.append(box);}
 
 // ---------- input: everything happens on the eye itself ----------
@@ -1095,7 +1134,7 @@ document.addEventListener('pointerleave',()=>{S.inside=false;S.idleTo=S.t+.9;S.i
 cv.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaMode===1?28:1;S.zoomT=clamp(S.zoomT-e.deltaY*k*.00062,0,1);S.last=S.t;},{passive:false});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();S.last=S.t;AU.start();
   if(k===' '){e.preventDefault();blink({hold:.12});}else if(k==='f'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});}
-  else if(k==='m')AU.mute();else if(k==='p')toggleStats();else if(k>='1'&&k<='9')next(+k-1);});
+  else if(k==='m')AU.mute();else if(k==='p')toggleStats();else if(k==='+'||k==='=')nudge(1);else if(k==='-'||k==='_')nudge(-1);else if(k==='0')nudge(0);else if(k>='1'&&k<='9')next(+k-1);});
 
 // ---------- boot ----------
 // wait until the card has finished what it was given, so loading never freezes the browser
@@ -1108,13 +1147,13 @@ async function boot(){
   for(const o of need){ready(o);if(!psc)await new Promise(r=>setTimeout(r));}
   put('lid',.425,.505,0,0);put('gaze',0,0,1,0);put('res',1,1,1,1);pushFrame();
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bakeNoise();
-  for(const job of THEME.bakes()){job();gl.flush();await idle();}
-  THEME.iris(0,THEME.seed);
+  const T0=performance.now(),took=[];for(const job of THEME.bakes()){const t=performance.now();job();gl.flush();await idle();took.push(Math.round(performance.now()-t));}
+  THEME.iris(0,THEME.seed);await idle();self.EYE_T={compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
   let last=performance.now();
   // at most two frames on their way to the screen, so the picture keeps up with the mouse and the rest of the PC stays smooth
   const sync=[];let seen=last,gaps=[],away=false;document.addEventListener('visibilitychange',()=>{away=true;});
   const go=t=>{requestAnimationFrame(go);if(self.EYE_MANUAL)return;const gap=t-seen;seen=t;if(gap>1&&gap<60){gaps.push(gap);if(gaps.length>40){gaps.sort((a,b)=>a-b);gov.ref=clamp(gaps[8],2,34);gaps=[];}}
-    if(away||gap>4000){away=false;last=t-16;gov.iv=[];gov.wait=6;} // back from another tab; a slow frame is not that
+    if(away||gap>4000){away=false;last=t-16;gov.iv=[];gov.settle=.6;} // back from another tab; a slow frame is not that
     while(sync.length&&gl.clientWaitSync(sync[0],0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(sync.shift());if(sync.length>1)return;
     const ms=t-last;if(ms<budget()*.86)return;last=t;govern(ms);step(min(ms/1000,.05));timeGPU(render);sync.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();stats();};
   self.EYE={P,S,step,render,setup,next,blink,gov,get scale(){return scale;}};
