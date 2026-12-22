@@ -108,13 +108,18 @@ void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec
 const LIGHT=`uniform sampler2DShadow tSK,tSC;uniform sampler2D tSKd,tSCd;uniform sampler2D tEnv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+.5)/n),t=float(i)*2.39996+a;return r*vec2(cos(t),sin(t));}
+// a few taps decide lit or dark; only the soft edge in between gets the full count
 #if HQ
-#define KB 10
-#define KF 18
-#define CF 10
+#define KB 7
+#define K1 6
+#define KF 22
+#define C1 4
+#define CF 14
 #else
 #define KB 5
+#define K1 4
 #define KF 7
+#define C1 3
 #define CF 4
 #endif
 /* contact-hardening shadow: blocker search, then a disc as wide as the penumbra */
@@ -124,11 +129,15 @@ float shadowK(vec3 P,vec3 N){
   for(int i=0;i<KB;i++){float d=textureLod(tSKd,q.xy+vogel(i,float(KB),a)*.018,0.).r;if(d<z){s+=d;c+=1.;}}
   if(c<.5)return 1.;
   float w=clamp((z-s/c)*8.*.16/5.2,.0007,.020);s=0.;
+  for(int i=0;i<K1;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i*KF/K1+KF/K1/2,float(KF),a)*w,z),0.);
+  if(s<.01||s>float(K1)-.01)return s/float(K1);s=0.;
   for(int i=0;i<KF;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i,float(KF),a)*w,z),0.);
   return s/float(KF);}
 float shadowC(vec3 P,vec3 N){
   vec4 h=uSC*vec4(P+N*.012,1.);if(h.w<.05)return 1.;vec3 q=h.xyz/h.w*.5+.5;if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
   float a=6.283*fract(ign(gl_FragCoord.xy+7.)+uMisc.w*.618),z=q.z-.0009,s=0.;
+  for(int i=0;i<C1;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i*CF/C1+CF/C1/2,float(CF),a)*.0042,z),0.);
+  if(s<.01||s>float(C1)-.01)return s/float(C1);s=0.;
   for(int i=0;i<CF;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i,float(CF),a)*.0042,z),0.);
   return s/float(CF);}
 /* hairs are thinner than any penumbra: one filtered tap */
@@ -291,7 +300,7 @@ void main(){vec4 s=texture(tS,v),d=texture(tD0,v);vec3 c=dec(s.rgb);
     vec3 n=d.rgb/d.a;vec3 k=n*vec3(.10,.24,.36);
     
 #if HQ
-    k+=G(.080*u)*vec3(.143,.215,.289)+G(.22*u)*vec3(.150,.316,.324)+G(.433*u)*vec3(.207,.198,.024)+G(.753*u)*vec3(.180,.027,.003)+G(1.41*u)*vec3(.170,.004,0.)+G(2.72*u)*vec3(.050,0.,0.);
+    k+=L(.080*u)*vec3(.143,.215,.289)+L(.22*u)*vec3(.150,.316,.324)+L(.433*u)*vec3(.207,.198,.024)+G(.753*u)*vec3(.180,.027,.003)+G(1.41*u)*vec3(.170,.004,0.)+G(2.72*u)*vec3(.050,0.,0.);
 #else
     k+=L(.080*u)*vec3(.143,.215,.289)+L(.22*u)*vec3(.150,.316,.324)+L(.433*u)*vec3(.207,.198,.024)+L(.753*u)*vec3(.180,.027,.003)+G(1.5*u)*vec3(.220,.004,0.);
 #endif
@@ -669,8 +678,9 @@ let DOWN=0;try{DOWN=+(sessionStorage.eyeDown||0);}catch{}
 const ULTRA=!LITE&&!DOWN&&!/[?&]fast/.test(location.search)&&(/[?&]max/.test(location.search)||/RTX (?:PRO |A)?\d{4}|Radeon(?:\(TM\))? RX [679]\d{3}|Arc\(TM\) [AB][57]\d0|Apple M\d (?:Pro|Max|Ultra)/i.test(GPU_NAME));
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();let again=false;try{if(DOWN<2){sessionStorage.eyeDown=DOWN+1;again=true;}}catch{}if(again)location.reload();else cv.remove();});
 const Q=Object.assign(LITE||DOWN>1?{iris:2048,skin:2048,tile:1024,mir:256,cube:512,rain:1024,vein:2048,env:1024,shadow:1024,gx:300,gm:200,px:9e5,max:1}:{iris:4096,skin:4096,tile:2048,mir:512,cube:1024,rain:2048,vein:4096,env:2048,shadow:2048,gx:560,gm:260,px:2.6e6,max:1.2},
-  ULTRA?{hq:1,iris:8192,skin:8192,alb:8192,tile:4096,mir:2048,vein:8192,env:4096,shadow:4096,fund:4096,fb:4096,gx:900,gm:640,px:20.5e6,max:2}:{},self.EYE_Q||{});
+  ULTRA?{hq:1,iris:8192,skin:8192,alb:8192,tile:4096,mir:2048,vein:8192,env:4096,shadow:4096,fund:4096,fb:4096,gx:760,gm:260,px:20.5e6,max:2}:{},self.EYE_Q||{});
 {const m=gl.getParameter(gl.MAX_TEXTURE_SIZE);for(const k of ['skin','iris','vein','alb','tile'])if(Q[k])Q[k]=Math.min(Q[k],m);}
+{const t=new URLSearchParams(location.search).get('q');if(t)for(const s of t.split(',')){const [k,v]=s.split(':');if(k in Q&&isFinite(+v))Q[k]=+v;}} // ?q=gm:400,shadow:2048 for tuning
 const progs=[];
 // lit shaders read their noise from two small textures instead of computing it for every pixel
 const NOISE_T=`uniform sampler2D tNz,tFb;
@@ -1093,6 +1103,8 @@ function govern(ms){
   gov.fps=gov.fps?mix(gov.fps,1000/ms,.06):1000/ms;if(Q.fixed||gov.man)return;
   gov.settle-=ms/1000;if(gov.settle>0)return;gov.iv.push(ms);if(gov.iv.length>45)gov.iv.shift();const n=gov.iv.length;if(n<(ms>60?5:30))return;
   const med=[...gov.iv].sort((a,b)=>a-b)[n>>1],top=govTop(),limit=max(21,gov.ref*1.3);
+  // a covered or background window is held to a few frames a second by the browser: that is not the card being slow
+  if(gov.gpu?gov.gpu<med*.45&&med>limit:abs(med-1000)<25){gov.iv=[];return;}
   if(gov.k>top)setScale(top);
   else if(med>limit&&gov.k>0){gov.cap=gov.k-1;gov.capT=S.t;gov.hold=min(gov.hold*2,60);setScale(max(0,gov.k-4,min(gov.k-1,snap(scale*sqrt(16/med)))));}
   else if(gov.k<top&&med<max(16.9,gov.ref*1.1)){if(gov.cap<99&&S.t-gov.capT>gov.hold)gov.cap=99;const nk=gov.k+1,want=gov.gpu?gov.gpu*(STEPS[nk]/scale)**2:0;if(nk<=gov.cap&&want<17)setScale(nk);}}
