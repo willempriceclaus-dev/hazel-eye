@@ -30,7 +30,8 @@ At 1x the picture is 46 mm wide; at 1000x it is 46 micrometres.
 | White of the eye | vessels, capillaries in single file, moving red cells 7.5 um wide, surface cells, goblet cells |
 | Edge of the cornea | hairpin capillary loops and pale ridges |
 | Iris | crypts, collarette, wavy outer strands, pigment cells, collagen fibrils |
-| Pupil | the retina: optic disc 1.86 x 1.75 mm, vessel arcades, a capillary-free fovea 0.5 mm wide, then cones and rods |
+| Pupil | the retina: optic disc 1.86 x 1.75 mm, arteries and veins that branch down to one joined capillary mesh, nerve fibres, nerve cells, pigment cells, then cones and rods. Every blood cell is a solid with the measured shape of a red cell, and it follows the flow through the mesh |
+| Inner corner | the caruncle (about 3.5 x 2.8 mm) with its fine hairs, the fold beside it, and the two 0.3 mm tear duct openings 6 to 6.5 mm from the corner |
 
 Sizes come from published measurements: retina from Webvision (NCBI NBK11556) and Curcio et al. 1990; lashes from L'Oreal Recherche 2009 and Na et al. 2006; eyelid skin cells from core.ac.uk 287582256; conjunctival cells from PubMed 19594558; conjunctival vessels from PMC3253734; lid glands from PMC11608626. The layout of every cell, fibre and vessel is made up, not copied from a person. It is a picture, not a medical reference.
 
