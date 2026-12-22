@@ -108,37 +108,46 @@ void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec
 const LIGHT=`uniform sampler2DShadow tSK,tSC;uniform sampler2D tSKd,tSCd;uniform sampler2D tEnv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+.5)/n),t=float(i)*2.39996+a;return r*vec2(cos(t),sin(t));}
-// a few taps decide lit or dark; only the soft edge in between gets the full count
+// A 128 x 128 map of the nearest blocker per cell says at once whether anything can shade a point.
+// Only then is the full map read: a few taps for lit or dark, the full count for the soft edge.
 #if HQ
-#define KB 7
 #define K1 6
-#define KF 22
+#define KF 26
 #define C1 4
 #define CF 14
 #else
-#define KB 5
 #define K1 4
-#define KF 7
+#define KF 9
 #define C1 3
-#define CF 4
+#define CF 5
 #endif
-/* contact-hardening shadow: blocker search, then a disc as wide as the penumbra */
+#define CELL .0078125
+uniform sampler2D tSKm,tSCm;
+vec3 sPos(mat4 M,vec3 p){vec4 h=M*vec4(p,1.);return h.xyz/h.w*.5+.5;}
+/* how the receiving surface itself recedes across the map, so slopes do not shade themselves */
+vec2 sSlope(mat4 M,vec3 p,vec3 N,vec3 q){vec3 t=normalize(abs(N.z)<.9?cross(N,vec3(0,0,1)):cross(N,vec3(1,0,0))),b=cross(N,t),a=sPos(M,p+t*.02)-q,c=sPos(M,p+b*.02)-q;
+  float D=a.x*c.y-a.y*c.x;return abs(D)<1e-9?vec2(0):clamp(vec2(a.z*c.y-c.z*a.y,a.x*c.z-c.x*a.z)/D,-1.5,1.5);}
+/* contact-hardening shadow */
 float shadowK(vec3 P,vec3 N){
-  vec4 h=uSK*vec4(P+N*.010,1.);vec3 q=h.xyz*.5+.5;if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
-  float a=6.283*fract(ign(gl_FragCoord.xy)+uMisc.w*.618),z=q.z-.0006,s=0.,c=0.;
-  for(int i=0;i<KB;i++){float d=textureLod(tSKd,q.xy+vogel(i,float(KB),a)*.018,0.).r;if(d<z){s+=d;c+=1.;}}
-  if(c<.5)return 1.;
-  float w=clamp((z-s/c)*8.*.16/5.2,.0007,.020);s=0.;
-  for(int i=0;i<K1;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i*KF/K1+KF/K1/2,float(KF),a)*w,z),0.);
+  vec3 p0=P+N*.010,q=sPos(uSK,p0);if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
+  vec2 g=sSlope(uSK,p0,N,q);float z=q.z-.0005,tol=(abs(g.x)+abs(g.y))*CELL*.5,s=0.,c=0.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y)*CELL,e=abs(fract((q.xy+o)/CELL)-.5+vec2(x,y));float d=textureLod(tSKm,q.xy+o,0.).r;
+    if(d<z+dot(g,o)-tol){float w=max(1.55-e.x,.02)*max(1.55-e.y,.02);s+=d*w;c+=w;}}
+  if(c<=0.)return 1.;
+  float a=6.283*fract(ign(gl_FragCoord.xy)+uMisc.w*.618),w=clamp((z-s/c)*8.*.16/5.2,.0007,.0115);s=0.;
+  for(int i=0;i<K1;i++){vec2 o=vogel(i*KF/K1+KF/K1/2,float(KF),a)*w;s+=textureLod(tSK,vec3(q.xy+o,z+dot(g,o)),0.);}
   if(s<.01||s>float(K1)-.01)return s/float(K1);s=0.;
-  for(int i=0;i<KF;i++)s+=textureLod(tSK,vec3(q.xy+vogel(i,float(KF),a)*w,z),0.);
+  for(int i=0;i<KF;i++){vec2 o=vogel(i,float(KF),a)*w;s+=textureLod(tSK,vec3(q.xy+o,z+dot(g,o)),0.);}
   return s/float(KF);}
 float shadowC(vec3 P,vec3 N){
-  vec4 h=uSC*vec4(P+N*.012,1.);if(h.w<.05)return 1.;vec3 q=h.xyz/h.w*.5+.5;if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
-  float a=6.283*fract(ign(gl_FragCoord.xy+7.)+uMisc.w*.618),z=q.z-.0009,s=0.;
-  for(int i=0;i<C1;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i*CF/C1+CF/C1/2,float(CF),a)*.0042,z),0.);
+  vec3 p0=P+N*.012;if((uSC*vec4(p0,1.)).w<.05)return 1.;vec3 q=sPos(uSC,p0);if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
+  vec2 g=sSlope(uSC,p0,N,q);float z=q.z-.0008,tol=(abs(g.x)+abs(g.y))*CELL*.5,c=0.;
+  for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*.0084;c+=step(textureLod(tSCm,q.xy+o,0.).r,z+dot(g,o)-tol);}
+  if(c<.5)return 1.;
+  float a=6.283*fract(ign(gl_FragCoord.xy+7.)+uMisc.w*.618),s=0.;
+  for(int i=0;i<C1;i++){vec2 o=vogel(i*CF/C1+CF/C1/2,float(CF),a)*.0042;s+=textureLod(tSC,vec3(q.xy+o,z+dot(g,o)),0.);}
   if(s<.01||s>float(C1)-.01)return s/float(C1);s=0.;
-  for(int i=0;i<CF;i++)s+=textureLod(tSC,vec3(q.xy+vogel(i,float(CF),a)*.0042,z),0.);
+  for(int i=0;i<CF;i++){vec2 o=vogel(i,float(CF),a)*.0042;s+=textureLod(tSC,vec3(q.xy+o,z+dot(g,o)),0.);}
   return s/float(CF);}
 /* hairs are thinner than any penumbra: one filtered tap */
 float shadowKh(vec3 P,vec3 N){vec4 h=uSK*vec4(P+N*.010,1.);vec3 q=h.xyz*.5+.5;return any(greaterThan(abs(q-.5),vec3(.499)))?1.:textureLod(tSK,vec3(q.xy,q.z-.0006),0.);}
@@ -245,6 +254,8 @@ const BLUR=`#define RS max(1.,uRes.y/1440.)
 #define FN 8
 #endif
 `;
+// nearest blocker in each block of the map one step up
+const FS_SMIN=`out vec4 o;uniform sampler2D tS;uniform vec2 uN;void main(){ivec2 n=textureSize(tS,0)/ivec2(uN),b=ivec2(gl_FragCoord.xy)*n;float d=1.;for(int y=0;y<n.y;y++)for(int x=0;x<n.x;x++)d=min(d,texelFetch(tS,b+ivec2(x,y),0).r);o=vec4(d);}`;
 const FS_COC=BLUR+`in vec2 v;out vec4 o;uniform sampler2D tS;
 float coc(float z){return clamp((z-uCamF.w)*uRes.z,-26.*RS,26.*RS);}
 void main(){vec2 e=.5/vec2(textureSize(tS,0));vec4 a=texture(tS,v+e*vec2(-1,-1)),b=texture(tS,v+e*vec2(1,-1)),c=texture(tS,v+e*vec2(-1,1)),d=texture(tS,v+e);  vec4 w=1./(1.+vec4(max(a.r,max(a.g,a.b)),max(b.r,max(b.g,b.b)),max(c.r,max(c.g,c.b)),max(d.r,max(d.g,d.b))));
@@ -929,11 +940,12 @@ const P={
   skin:prog(VS_SKIN,LIGHT+FS_SKIN),floor:prog(VS_FLOOR,'#define FLOOR\n'+LIGHT+FS_GLOBE),lash:prog(VS_LASH,LIGHT+FS_LASH),globe:prog(VS_GLOBE,LIGHT+FS_GLOBE),
   mSkin:prog(VS_MSKIN,FS_MSKIN),mLash:prog(VS_LASH,FS_MLASH),sssd:prog(VS_QUAD,FS_SSSD),sss:prog(VS_QUAD,FS_SSS),
   sSkin:prog(VS_SKIN,'void main(){}'),sLash:prog(VS_LASH,'void main(){}'),
-  coc:prog(VS_QUAD,FS_COC),dof:prog(VS_QUAD,FS_DOF),fill:prog(VS_QUAD,FS_FILL),film:prog(VS_QUAD,FS_FILM),
+  smin:prog(VS_QUAD,FS_SMIN),coc:prog(VS_QUAD,FS_COC),dof:prog(VS_QUAD,FS_DOF),fill:prog(VS_QUAD,FS_FILL),film:prog(VS_QUAD,FS_FILM),
   ...THEME.programs()
 };
 // ---------- render targets ----------
 const shK=tex(Q.shadow,Q.shadow,gl.DEPTH_COMPONENT24,0,1),shC=tex(Q.shadow,Q.shadow,gl.DEPTH_COMPONENT24,0,1),fK=fbo([],shK),fC=fbo([],shC);
+const cells=()=>{const a=tex(512,512,gl.R32F,0,1),b=tex(128,128,gl.R32F,0,1);return {a,b,fa:fbo([a]),fb:fbo([b])};},cK=cells(),cC=cells();
 const T={};let RT=null,scale=1;
 function targets(){
   const w=max(2,Math.round(cv.width*scale)),h=max(2,Math.round(cv.height*scale));if(RT&&RT.w===w&&RT.h===h)return;
@@ -1066,12 +1078,13 @@ function render(){
   gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.depthMask(true);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
   const pose=[F[SLOT.lid],F[SLOT.lid+1],F[SLOT.lid+2]*1.5,F[SLOT.lid+3],F[SLOT.gaze]*.6,F[SLOT.gaze+1]*.6,S.lag*.2,scale];
-  for(const [f,i] of [[fK,1],[fC,2]]){if(!moved(i,i===1?pose:[...pose,F[SLOT.cur]*.4,F[SLOT.cur+1]*.4,F[SLOT.cur+2]*.4],.0035))continue;into(f);gl.clear(gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.sSkin,{uPass:i,...T.sskin});draw(mLash,P.sLash,{uPass:i},mLash.count);THEME.cast?.(i);}
+  for(const [f,i] of [[fK,1],[fC,2]]){if(!moved(i,i===1?pose:[...pose,F[SLOT.cur]*.4,F[SLOT.cur+1]*.4,F[SLOT.cur+2]*.4],.0035))continue;into(f);gl.clear(gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.sSkin,{uPass:i,...T.sskin});draw(mLash,P.sLash,{uPass:i},mLash.count);THEME.cast?.(i);
+    const c=i===1?cK:cC;gl.disable(gl.DEPTH_TEST);into(c.fa);use(P.smin,{tS:i===1?shK:shC,uN:[512,512]});quad();into(c.fb);use(P.smin,{tS:c.a,uN:[128,128]});quad();gl.enable(gl.DEPTH_TEST);}
   gl.disable(gl.POLYGON_OFFSET_FILL);
   // what the cornea sees: the same lids and lashes, from its own apex
   if(moved(3,pose,.005)){into(T.mirF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.mSkin,{uMV:S.mv});draw(mLash,P.mLash,{uPass:3,uMV:S.mv},mLash.count);mips(T.mir);}
   gl.clearColor(0,0,0,0);into(RT.ms);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  const L={uPass:0,tSK:shK,tSC:shC,tSKd:shK,tSCd:shC,tEnv:T.env,tMir:T.mir};
+  const L={uPass:0,tSK:shK,tSC:shC,tSKm:cK.b,tSCm:cC.b,tEnv:T.env,tMir:T.mir};
   draw(S.zoom>.22?mSkinHi:mSkinMid,P.skin,{...L,...T.skin});draw(mLash,P.lash,L,mLash.count);draw(mFuzz,P.fuzz,L,mFuzz.count);
   if(S.blink<.995){draw(mGlobe,P.globe,{...L,...T.eye});draw(S.zoom>.22?mFloorHi:mFloorMid,P.floor,{...L,...T.eye});}
   gl.disable(gl.DEPTH_TEST);
