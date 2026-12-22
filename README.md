@@ -1,20 +1,43 @@
 # Hazel macro eye
 
-A photoreal hazel eye in extreme close-up, drawn live with WebGL 2. Everything is generated in the browser: no photos, no textures to download, no libraries.
+A photoreal hazel eye you can zoom into 1000 times, drawn live with WebGL 2. Everything is generated in the browser: no photos, no textures to download, no libraries.
 
 Open `index.html` from any web server.
 
 | Input | What it does |
 | --- | --- |
 | Move | The eye looks at the pointer |
+| Scroll, pinch, or arrow up and down | Zooms into whatever is under the pointer, up to 1000x |
+| Z | Dives in by itself at the pointer. Press again to stop, or at the bottom to come back out |
+| X | Backs out by itself |
+| Left-drag while zoomed in | Moves around |
 | Click or hold | Brightens the window; the pupil tightens after about 0.2 s |
-| Scroll or pinch | Zooms into whatever is under the pointer, up to 15x |
 | Right-drag | Moves the camera around the eye |
 | Double-click, or 1 to 7 | Blinks and returns with another iris |
 | Space, F, M | Blink, full screen, mute |
 | + and - | Raise or lower the drawing resolution by hand; 0 goes back to automatic |
 | P | Shows frame rate, graphics card and drawing size |
 
-On a strong desktop graphics card the eye is drawn at up to twice the screen resolution in each direction and scaled down, with 8192-pixel skin and iris textures. Other machines get a lighter version. If frames start arriving late the drawing size drops, then climbs back. If the browser is not using the graphics card at all, the still stays up with a note saying so. Add `?fast` to the address for the lighter version or `?max` to force the full one.
+## What is in there
+
+At 1x the picture is 46 mm wide; at 1000x it is 46 micrometres.
+
+| Zoom into | You reach |
+| --- | --- |
+| Skin | furrow net, pores and downy hair, then overlapping horny cells about 32 um across, then a few bacteria under 1 um |
+| Lashes | follicles, then overlapping cuticle scales on a shaft 70 to 120 um thick |
+| Lid edge | oil gland openings, then the small living cells of the wet margin |
+| White of the eye | vessels, capillaries in single file, moving red cells 7.5 um wide, surface cells, goblet cells |
+| Edge of the cornea | hairpin capillary loops and pale ridges |
+| Iris | crypts, collarette, wavy outer strands, pigment cells, collagen fibrils |
+| Pupil | the retina: optic disc 1.86 x 1.75 mm, vessel arcades, a capillary-free fovea 0.5 mm wide, then cones and rods |
+
+Sizes come from published measurements: retina from Webvision (NCBI NBK11556) and Curcio et al. 1990; lashes from L'Oreal Recherche 2009 and Na et al. 2006; eyelid skin cells from core.ac.uk 287582256; conjunctival cells from PubMed 19594558; conjunctival vessels from PMC3253734; lid glands from PMC11608626. The layout of every cell, fibre and vessel is made up, not copied from a person. It is a picture, not a medical reference.
+
+## How it stays fast
+
+Nothing can hold a whole eye at 1000x, so detail is drawn in stages. Whatever is on screen is redrawn into a sharp map the size of the view, from the same strokes and formulas at the new scale. While you move, a quarter-size sketch is used; the full drawing replaces it when you stop.
+
+On a strong desktop graphics card the eye is drawn at up to twice the screen resolution in each direction and scaled down. Other machines get a lighter version. If frames start arriving late the drawing size drops, then climbs back. If the browser is not using the graphics card at all, the still stays up with a note saying so. Add `?fast` to the address for the lighter version or `?max` to force the full one. The first visit takes longer because the graphics driver has to prepare the shaders; later visits are quicker.
 
 Sound starts on the first click. `still.jpg` shows while the page loads and stays up if WebGL 2 is not available. The stills and preview are renders of this page, not photographs.
