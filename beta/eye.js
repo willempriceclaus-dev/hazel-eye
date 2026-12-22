@@ -890,7 +890,7 @@ const LITE=coarse||/swiftshader|llvmpipe|softpipe|basic render|software/i.test(G
 let DOWN=0;try{DOWN=+(sessionStorage.eyeDown||0);}catch{}
 const ULTRA=!LITE&&!DOWN&&!/[?&]fast/.test(location.search)&&(/[?&]max/.test(location.search)||/RTX (?:PRO |A)?\d{4}|Radeon(?:\(TM\))? RX [679]\d{3}|Arc\(TM\) [AB][57]\d0|Apple M\d (?:Pro|Max|Ultra)/i.test(GPU_NAME));
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();let again=false;try{if(DOWN<2){sessionStorage.eyeDown=DOWN+1;again=true;}}catch{}if(again)location.reload();else cv.remove();});
-const Q=Object.assign(LITE||DOWN>1?{win:1536,wing:1280,iris:2048,skin:2048,tile:1024,mir:256,cube:512,rain:1024,vein:2048,env:1024,shadow:1024,gx:300,gm:200,px:9e5,max:1}:{win:3456,wing:3072,iris:4096,skin:4096,tile:2048,mir:512,cube:1024,rain:2048,vein:4096,env:2048,shadow:2048,gx:560,gm:260,px:2.6e6,max:1.2},
+const Q=Object.assign({wa:0},LITE||DOWN>1?{win:1536,wing:1280,iris:2048,skin:2048,tile:1024,mir:256,cube:512,rain:1024,vein:2048,env:1024,shadow:1024,gx:300,gm:200,px:9e5,max:1}:{win:3456,wing:3072,iris:4096,skin:4096,tile:2048,mir:512,cube:1024,rain:2048,vein:4096,env:2048,shadow:2048,gx:560,gm:260,px:2.6e6,max:1.2},
   ULTRA?{hq:1,iris:4096,skin:4096,mir:2048,vein:4096,env:4096,shadow:4096,fund:4096,fb:4096,win:6144,wing:6144,gx:760,gm:260,px:20.5e6,max:2}:{},self.EYE_Q||{});
 {const m=gl.getParameter(gl.MAX_TEXTURE_SIZE);for(const k of ['skin','iris','vein','alb','win','wing'])if(Q[k])Q[k]=Math.min(Q[k],m);}
 {const t=new URLSearchParams(location.search).get('q');if(t)for(const s of t.split(',')){const [k,v]=s.split(':');if(k in Q&&isFinite(+v))Q[k]=+v;}} // ?q=gm:400,shadow:2048 for tuning
@@ -1096,7 +1096,11 @@ function ribWin(list,r,tx,draw){ // r: centre and half size in vessel units; tx:
 // The coarse maps cover everything. Whatever is on screen is drawn again into a window the size of the view, at the scale of the view,
 // from the same strokes and formulas plus whatever becomes visible at that size. A few steps per frame, then it fades in over the last one.
 const WIN={};let WA=2;
-function addWin(key,i,w,base,steps){const h=2*Math.round(w/WA/2);WIN[key]={key,i,w,h,base,steps,ly:0,rect:[null,null],old:null,cur:null,fade:1,job:null,next:null};}
+// as many texels as the view has drawn pixels, within what the card will hold
+function winSize(cap){WA=Q.wa||clamp(W/H,1.2,2.4);const d=self.devicePixelRatio||1,full=max(W,Q.fixed?0:screen.width*d)*min(Q.max,2);let w=min(cap,Q.fixed?cap:max(1024,full*.9));w*=min(1,sqrt(16.2e6/(w*w/WA)));w=256*max(3,Math.round(w/256));return [w,2*Math.round(w/WA/2)];}
+// try, and settle for less when the card runs out of room
+function fit(cap,make){for(let i=0;i<4;i++){while(gl.getError());const [w,h]=winSize(cap),r=make(w,h);if(gl.getError()===0)return {...r,w,h};for(const k in r)gl.deleteTexture(r[k].t);cap=w*.72;}throw new Error('not enough graphics memory');}
+function addWin(key,i,w,h,base,steps){WIN[key]={key,i,w,h,base,steps,ly:0,rect:[null,null],old:null,cur:null,fade:1,job:null,next:null};}
 const fr=Math.fround;
 function ask(d,box,m){ // box: centre and half size that must be covered
   if(!d||d.job||d.fade<1)return;const a=d.w/d.h,need=max(box.hx,box.hy*a),c=d.cur;
@@ -1185,15 +1189,15 @@ const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.fc[0
       ()=>{T.env=tex(Q.env,Q.env,gl.RGBA16F,1);into(fbo([T.env]));use(P.env,{});quad();mips(T.env);T.mir=tex(Q.mir,Q.mir,gl.RGBA16F,1);T.mirF=fbo([T.mir],tex(Q.mir,Q.mir,gl.DEPTH_COMPONENT24,0,1));},
       ()=>{const sv=scleraVessels(17);T.eye={tVe:veins(sv,Q.vein,1/1.75)};
         // sharp maps for the eyeball share two stacks: detail (16 bit) and colour (8 bit); flow needs full precision
-        const w=Q.wing,h=2*Math.round(w/WA/2),N=T.eye.tGN=texArr(w,h,6,gl.RGBA16F),A=T.eye.tGA=texArr(w,h,4,gl.RGBA8),fw=w>>1,fh=h>>1,G=T.eye.tGF=texArr(fw,fh,2,F32L?gl.RGBA32F:gl.RGBA16F);
+        const {w,h,N,A,G}=fit(Q.wing,(w,h)=>({N:texArr(w,h,6,gl.RGBA16F),A:texArr(w,h,4,gl.RGBA8),G:texArr(w>>1,h>>1,2,F32L?gl.RGBA32F:gl.RGBA16F)}));Object.assign(T.eye,{tGN:N,tGA:A,tGF:G});
         const fV=[0,1].map(i=>layer([A,i])),fF=[0,1].map(i=>layer([G,i])),fD=[0,1].map(i=>layer([N,i])),sL=prep(sv);
         const blood=(list,r,tx,ly,um)=>()=>{for(const f of [fV[ly],fF[ly]]){into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
           ribWin(list,r,tx,(m,n)=>{into(fV[ly]);blendMax(1);use(P.veinW,{uM:m,uKind:0});gl.drawArrays(gl.TRIANGLES,0,n);blendMax(0);if(um<4){into(fF[ly]);use(P.veinW,{uM:m,uKind:1});gl.drawArrays(gl.TRIANGLES,0,n);}});};
-        addWin('E',1,w,1/Q.vein,(r,ly)=>{const um=r.tx*42000;return [blood(sL,{x:(r.x-.5)*3.5,y:(r.y-.5)*3.5,hx:r.hx*3.5,hy:r.hy*3.5},r.tx*3.5,ly,um),...tiled(w,h,3,2,()=>{into(fD[ly]);use(P.conj,{uQ:[r.x,r.y,r.hx,r.hy],uUm:um,uTexN:[w,h]});})];});
+        addWin('E',1,w,h,1/Q.vein,(r,ly)=>{const um=r.tx*42000;return [blood(sL,{x:(r.x-.5)*3.5,y:(r.y-.5)*3.5,hx:r.hx*3.5,hy:r.hy*3.5},r.tx*3.5,ly,um),...tiled(w,h,3,2,()=>{into(fD[ly]);use(P.conj,{uQ:[r.x,r.y,r.hx,r.hy],uUm:um,uTexN:[w,h]});})];});
         const fL=prep(fundusVessels(3));
-        addWin('R',3,w,2/(Q.fund||2048),(r,ly)=>{const um=r.tx*12000;return [blood(fL,r,r.tx,ly,um),...tiled(w,h,2,2,()=>{into(fD[ly]);use(P.fund,{tV:T.eye.tFu,uQ:[r.x,r.y,r.hx,r.hy],uUm:um,uWin:1});})];});
+        addWin('R',3,w,h,2/(Q.fund||2048),(r,ly)=>{const um=r.tx*12000;return [blood(fL,r,r.tx,ly,um),...tiled(w,h,2,2,()=>{into(fD[ly]);use(P.fund,{tV:T.eye.tFu,uQ:[r.x,r.y,r.hx,r.hy],uUm:um,uWin:1});})];});
         const wC=tex(w,h,gl.RGBA8,0),wH=tex(w,h,F32B?gl.R32F:gl.R16F,1),fC=fbo([wC]),fH=fbo([wH]),fI=[0,1].map(i=>layer([N,4+i],[A,2+i]));
-        addWin('I',2,w,1/Q.iris,(r,ly)=>{const c=[2*r.x-1,2*r.y-1],q=[...c,2*r.hx,2*r.hy],dx=max(abs(c[0])-q[2],0),dy=max(abs(c[1])-q[3],0),far=hypot(abs(c[0])+q[2],abs(c[1])+q[3]),um=2*r.tx*5000;
+        addWin('I',2,w,h,1/Q.iris,(r,ly)=>{const c=[2*r.x-1,2*r.y-1],q=[...c,2*r.hx,2*r.hy],dx=max(abs(c[0])-q[2],0),dy=max(abs(c[1])-q[3],0),far=hypot(abs(c[0])+q[2],abs(c[1])+q[3]),um=2*r.tx*5000;
           const jobs=irisJobs(fC,fH,q,[(hypot(dx,dy)-.2)/.8-.02,(far-.2)/.8+.02,0,0],um);
           return [...jobs,()=>mips(wH),...tiled(w,h,3,2,()=>{into(fI[ly]);use(P.irisN,{...IT.U,uQ:q,uUm:um,tH:wH,tC:wC});})];});},
       ()=>{vs=veins(skinVessels(5),n>>1,2/4.4);vf=veins(fundusVessels(3),Q.fund||2048,1);},
@@ -1205,8 +1209,8 @@ const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.fc[0
         const N=tex(n,n,gl.RGBA16F,1),a=tex(n,n,gl.RGBA8,1);into(fbo([N,a]));use(P.skinN,{tH,tX,tV:vs,tP,uQ:q,uTx:tx});quadT(n,n,Q.hq?8:4);mips(N);mips(a);drop(tH,tX,tP);
         T.skin={tN:N,tA:a};
         // the same drawing again, for a small piece at a time
-        const w=Q.win,h=2*Math.round(w/WA/2),wP=tex(w>>1,h>>1,gl.RGBA16F,0),wH=tex(w,h,gl.R32F,1),wX=tex(w,h,gl.RGBA8,0),fP=fbo([wP]),fH=fbo([wH,wX]);T.skin.tWN=texArr(w,h,2,gl.RGBA16F);T.skin.tWA=texArr(w,h,2,gl.RGBA8);const fN=[0,1].map(i=>layer([T.skin.tWN,i],[T.skin.tWA,i]));
-        addWin('S',0,w,4.4/n,(r,ly)=>{const q=[r.x,r.y,r.hx,r.hy],u={tF,tC,tP:wP,uQ:q,uTx:r.tx,uCl:cells(r)};return [()=>pits(fP,q),...tiled(w,h,4,2,()=>{into(fH);use(P.skinH,u);}),()=>mips(wH),...tiled(w,h,2,1,()=>{into(fN[ly]);use(P.skinN,{tH:wH,tX:wX,tV:vs,tP:wP,uQ:q,uTx:r.tx});})];});},
+        const {w,h,wP,wH,wX,wn,wa}=fit(Q.win,(w,h)=>({wP:tex(w>>1,h>>1,gl.RGBA16F,0),wH:tex(w,h,gl.R32F,1),wX:tex(w,h,gl.RGBA8,0),wn:texArr(w,h,2,gl.RGBA16F),wa:texArr(w,h,2,gl.RGBA8)})),fP=fbo([wP]),fH=fbo([wH,wX]);T.skin.tWN=wn;T.skin.tWA=wa;const fN=[0,1].map(i=>layer([T.skin.tWN,i],[T.skin.tWA,i]));
+        addWin('S',0,w,h,4.4/n,(r,ly)=>{const q=[r.x,r.y,r.hx,r.hy],u={tF,tC,tP:wP,uQ:q,uTx:r.tx,uCl:cells(r)};return [()=>pits(fP,q),...tiled(w,h,4,2,()=>{into(fH);use(P.skinH,u);}),()=>mips(wH),...tiled(w,h,2,1,()=>{into(fN[ly]);use(P.skinN,{tH:wH,tX:wX,tV:vs,tP:wP,uQ:q,uTx:r.tx});})];});},
       ()=>{const t=tex(Q.fund||2048,Q.fund||2048,gl.RGBA16F,1);into(fbo([t]));use(P.fund,{tV:vf,uQ:[0,0,1,1],uUm:24000/(Q.fund||2048),uWin:0});quad();mips(t);T.eye.tFu=t;drop(vf);},
       ()=>{const f=[]; // vellus hair rises out of some of the pores
         for(const [x,y,L] of pores){if(R()>.42||abs(x)>2.15)continue;let s,b;if(y>fold(x)+.02){s=1;const t=(y-fold(x))/(2.7-crJ(x));b=(-.25+sqrt(.0625+3*t))/1.5;}else if(y>upB(x)){if(abs(x+.2)>1.1)continue;s=0;b=y-upB(x);}else{s=2;const e=loB(x)-y;if(e<.10)continue;const t=(e-.056)/(2.7+loB(x)-.056);b=.22+.78*(-.3+sqrt(.09+2.8*t))/1.4;}
@@ -1492,14 +1496,14 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();S.last=S.t;AU.start()
 const idle=async()=>{const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();for(let i=0;i<900;i++){await new Promise(r=>setTimeout(r,4));if(gl.clientWaitSync(f,0,0)!==gl.TIMEOUT_EXPIRED)break;}gl.deleteSync(f);};
 async function boot(){
   if(soft&&!self.EYE_Q&&!/[?&]run/.test(location.search)){cv.remove();note();return;}
-  govStart();WA=clamp(W/H,1.2,2.4);
+  govStart();
   const need=[...progs],pend=()=>psc&&need.some(o=>!gl.getProgramParameter(o.p,psc.COMPLETION_STATUS_KHR));
-  while(pend())await new Promise(r=>setTimeout(r,16));
+  const pt={};while(pend()){for(const k in P)if(!pt[k]&&psc&&gl.getProgramParameter(P[k].p,psc.COMPLETION_STATUS_KHR))pt[k]=Math.round(performance.now());await new Promise(r=>setTimeout(r,16));}
   for(const o of need){ready(o);if(!psc)await new Promise(r=>setTimeout(r));}
   put('lid',.425,.505,0,0);put('gaze',0,0,1,0);put('res',1,1,1,1);pushFrame();
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bakeNoise();
   const T0=performance.now(),took=[];for(const job of THEME.bakes()){const t=performance.now();job();gl.flush();await idle();took.push(Math.round(performance.now()-t));}
-  THEME.iris(0,THEME.seed);await idle();resize();targets();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
+  THEME.iris(0,THEME.seed);await idle();resize();targets();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={pt,compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
   let last=performance.now();
   // at most two frames on their way to the screen, so the picture keeps up with the mouse and the rest of the PC stays smooth
   const sync=[];let seen=last,gaps=[],away=false;document.addEventListener('visibilitychange',()=>{away=true;});
