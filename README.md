@@ -14,7 +14,7 @@ Open `index.html` from any web server.
 | Click or hold | Brightens the window; the pupil tightens after about 0.2 s |
 | Right-drag | Moves the camera around the eye |
 | Double-click, or 1 to 7 | Blinks and returns with another iris |
-| Hold C | Cries. A tap gives one tear; the longer you hold, the more there is. Let go and it stops, drains and dries |
+| Hold C | Cries. A tap gives one tear; the longer you hold, the more tears there are. Let go and it stops, drains and dries |
 | Space, F, M | Blink, full screen, mute |
 | + and - | Raise or lower the drawing resolution by hand; 0 goes back to automatic |
 | P | Shows frame rate, graphics card and drawing size |
@@ -40,7 +40,7 @@ Sizes come from published measurements: retina from Webvision (NCBI NBK11556) an
 
 The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 240 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide what happens; nothing is scripted except how much the gland makes.
 
-A resting eye holds a few microlitres in the line along the lid. Crying fills it to the brim, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments and from a few places along the lid. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last small tears stay where they are and dry.
+A resting eye holds a few microlitres in the line along the lid. Crying fills it to the brim, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments and from a few places along the lid. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last tears stay where they are for a few seconds, then slip away or dry.
 
 At rest the simulation is switched off, and while you cry only the squares of the grid that hold water are worked on.
 
