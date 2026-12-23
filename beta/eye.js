@@ -25,7 +25,7 @@ layout(std140) uniform Frame{
   vec4 uRb,uRs; // the picture of the retina: the box it covers, how much of its texture is used
   vec4 uLf;     // the pointer's lamp over the retina: place, height, strength
   vec4 uCb,uBv; // the picture of the blood cells in the white: its box. how far cells are resolved: retina, stream clock, white
-  vec4 uRo;     // the window has been moved: how the room is turned (axis times sine, 1/(1+cosine))
+  vec4 uRo;     // the window has been moved: how far the room is turned sideways and tilted (cosine and sine of each)
   vec4 uEx;     // expression: slant of the upper lid, slant of the lower lid, bags, -
   vec4 uFx;     // camera flash seen in the pupil, dry patches in the tear film, their place, how squeezed the lids are
   vec4 uRub;    // a finger on the lid: where, how far it has dragged the skin
@@ -227,7 +227,7 @@ vec3 scleraA(vec2 p){float r=length(p);vec3 a=mix(vec3(.650,.590,.505),vec3(.640
 float scleraO(vec3 w){float eU=edgeU(w.x*1.135)-w.y*1.135,eL=w.y*1.135-edgeL(w.x*1.135);
   return mix(mix(.34,.62,smoothstep(.80,1.02,abs(w.x))),1.,smoothstep(-.02,.30,eU))*mix(mix(.50,.74,smoothstep(.85,1.05,abs(w.x))),1.,smoothstep(-.02,.13,eL))*mix(.84,1.,smoothstep(1.10,.76,w.x))*mix(.84,1.,smoothstep(-1.12,-.80,w.x));}
 /* room / street reflected in wet surfaces: stereographic around +z */
-vec3 env(vec3 d,float lod){{vec3 t=cross(uRo.xyz,d);d+=t+cross(uRo.xyz,t)*uRo.w;}vec2 u=d.xy/(1.25+max(d.z,-.55))*.9;return textureLod(tEnv,.5+.5*u,lod).rgb;}
+vec3 env(vec3 d,float lod){{float z=d.z*uRo.x+d.x*uRo.y,x=d.x*uRo.x-d.z*uRo.y,y=d.y*uRo.z+z*uRo.w;z=z*uRo.z-d.y*uRo.w;d=vec3(x*.86691-z*.49847,y,z*.86691+x*.49847);}vec2 u=d.xy/(1.25+max(d.z,-.55))*.9;return textureLod(tEnv,.5+.5*u,lod).rgb;}
 `;
 // vertex shaders shared by both eyes
 const VS_QUAD=`out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`;
@@ -322,7 +322,7 @@ void main(){float th=(g.y-2.)*6.2831853,L=a.w*uEd[4].x,s1=a.y>0.?1.:-1.;S=a.y>0.
   vec3 f=dir*p0.x*rh;f-=D*dot(f,Ns)/dn;float al=dot(O+f-R,tb),ax=dot(O+f-R,tx),zz=h1*al*(al-a2)/(a1*(a1-a2))+h2*al*(al-a1)/(a2*(a2-a1)); // on the bent skin
   P=R+tb*al+tx*ax+Ns*(zz+.00002)+mix(Ns,D,smoothstep(.1,.5,u))*p0.y*rh;
   vec2 t2=normalize(pA-pB);vec3 rd=normalize(f-Ns*dot(f,Ns));vec3 ns=normalize(Ns-tb*(h1*(2.*al-a2)/(a1*(a1-a2))+h2*(2.*al-a1)/(a2*(a2-a1))));N=normalize(ns*(-t2.x)+rd*t2.y);N=normalize(mix(ns,N,smoothstep(.0,.18,u)));
-  Cn=max(smoothstep(.70,.86,u),.001);Tg=normalize(X);float k=al/(a1-a2);U=vec2(x+ax,u0.y+(u1.y-u2.y)*k);I=mix(i0+(i1-i2)*k,vec2(i0.x,1.),smoothstep(.2,.5,u));gl_Position=proj(P);}`;
+  Cn=max(smoothstep(.70,.86,u),.001);Tg=normalize(X);float k=al/(a1-a2);U=vec2(x+ax,u0.y+(u1.y-u2.y)*k);I=mix(i0+(i1-i2)*k,vec2(i0.x,1.),smoothstep(.2,.5,u));gl_Position=fract(c.y*7.77)>uEd[4].w?vec4(9.,9.,9.,1.):proj(P);}`;
 // downy hair that grows out of the skin itself
 const VS_FUZZ=VS_PASS+`layout(location=0) in vec2 g;layout(location=1) in vec4 a; // x, b, strip, length
 layout(location=2) in vec4 b; // angle, lift, phase, tone
@@ -695,7 +695,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // chromophores
   float rt=S==1||I.x>.16?0.:max(m.r-.34,0.),mel=m.r-rt*.95,hole=Cn>0.?0.:smoothstep(.34,.56,rt)*smoothstep(4.,9.,uZm.y);if(Cn>0.)rt=min(rt,.10);float bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,.030+.05*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,.36+.26*smoothstep(.55,.12,I.y)+.55*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
-  if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*(.62*exp(-dot(rq,rq)/.16)+.16*exp(-dot(rq,rq)/.55))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
+  if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*(1.05*exp(-dot(rq,rq)/.18)+.40*exp(-dot(rq,rq)/.60))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
   mel=max(mel+uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.)),.012);bl*=uEd[0].y;float age=uEd[0].z;
   if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*.34*smoothstep(.17,.06,length(q-ic-.25-.5*h22(ic+3.))+.05*(vn(U*47.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
   vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
@@ -742,7 +742,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(uEd[3].z>0.&&shad>.01){vec2 gq=U*1500.,gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*9.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
   if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(1.,mix(.05,1.,smoothstep(.06,.70,gap))*mix(1.,.30+.70*smoothstep(.35,.62,.6*vn(vec2(U.x*8.,3.+float(S)))+.4*vn(vec2(U.x*33.,9.))),S==2?1.:.5),rm)*mix(vec3(1.),vec3(1.,.95,.89),rm);}
-  if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.36,.80,.55*vn(vec2(U.x*13.,7.+float(S)*3.))+.45*vn(vec2(U.x*57.,float(S))));sp+=wl*smoothstep(.14,.75,gap)*(S==0?.26:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
+  if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.34,.86,.72*vn(vec2(U.x*9.,7.+float(S)*3.))+.28*vn(vec2(U.x*31.,float(S))));sp+=wl*smoothstep(.14,.75,gap)*(S==0?.13:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
   sp=mix(min(sp,vec3(.85)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.66,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
   o=vec4(enc(sp*(1.-.8*pun)*(1.-.97*max(Cn,hole))),P.z-uCamF.w);dO=vec4(dif,ps*(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));o=min(max(o,-99.),99.);dO=min(max(dO,0.),40.);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
@@ -926,7 +926,7 @@ void main(){
     vec3 pu=vec3(.0009,.0010,.0014);vec2 pp=qp/max(uPup.x,.02);
     if(max(uRt.w,uFx.x)>.001&&edge>0.){
       vec2 f=uRt.xy+uRt.z*(qp-uRq.xy),q2=(f-uRb.xy)*uRb.zw;vec3 fu=max(abs(q2.x),abs(q2.y))<1.?textureLod(tFu,(.5+.5*q2)*uRs.xy,0.).rgb:vec3(0);float vg=mix(smoothstep(1.08,.25,length(pp)),1.,smoothstep(9.,26.,uZm.y));
-      pu+=fu*uPup.w*.66*mix(.12,1.,vg)*(1.+.06*uMisc.y);if(uFx.x>0.){float ro=smoothstep(1.12,.35,length(pp));pu+=uFx.x*(vec3(2.9,.30,.075)*(.30+.70*ro)*(.45+1.5*dot(fu,vec3(.5,.35,.15)))+vec3(.9,.10,.02)*ro);}}
+      pu+=fu*uPup.w*.66*mix(.12,1.,vg)*(1.+.06*uMisc.y);if(uFx.x>0.){float ro=smoothstep(1.12,.35,length(pp));pu+=uFx.x*vec3(1.30,.095,.022)*(.22+.78*ro)*(.55+1.9*dot(fu,vec3(.5,.35,.15)));}}
     pu+=vec3(.75,.085,.02)*uCurC.a*.030*exp(-dot(pp-cl.xy*.5,pp-cl.xy*.5)*2.6)*(1.-sat(uPup.w*2.)); // red reflex
     {float an=atan(q.y,q.x);vec2 qa=vec2(cos(an),sin(an));float wv=fbm(qa*2.3+4.);ic*=1.-(.52+.34*wv)*smoothstep(.36+.06*wv,.500,r+.012*(fbm(qa*9.)-.5));} // limbal ring, uneven in width and depth
     if(uEd[7].z>0.){float bd=exp(-pow((r-.452-.012*fbm(q.xy*7.))/.026,2.));ic=mix(ic,vec3(.40,.42,.42)*((l1+l2)/PI+vec3(.12)),uEd[7].z*.85*bd);} // the pale ring that comes with age
@@ -958,7 +958,7 @@ void main(){
   float lodE=mix(mix(.6,2.6,lim),1.7,tisM)+dry*3.4;vec3 rf=env(R,lodE)*(uKey.w/2.6);
   // the oily top layer of the tears is a fraction of a wavelength thick and tints the reflection
   float oil=fbm(p.xy*vec2(3.2,6.5)+vec2(uCam.w*.015,-uCam.w*.03))*2.1+fbm(p.xy*17.+4.)*.5;rf*=1.+(1.-lim)*.085*cos(6.2832*(oil*vec3(1.,1.18,1.42)+vec3(.0,.1,.2)));
-  rf=rf*(1.-mr.a)+mr.rgb;rf*=1.-.86*smoothstep(.80,.93,pw.x); // in the outer corner the two lids stand in front of the window
+  rf=rf*(1.-mr.a)+mr.rgb;rf*=(1.-.86*smoothstep(.80,.93,pw.x))*(1.-.55*smoothstep(-.80,-.95,pw.x)); // in the outer corner the two lids stand in front of the window
   float br=mix(1.,smoothstep(.25,.62,vn(vec2(pw.x*13.,7.))*.6+.4*vn(vec2(pw.x*41.,1.))),mL); // the tear line breaks up
   rf*=1.-.62*dry;col=mix(col,col*.93+vec3(.012,.012,.0115)*(uKey.w/2.6),dry*.8);col*=1.-.50*lash;
   col+=gz*rf*fr*mix(1.,.80,ti)*mix(.45,1.,smoothstep(-.02,.10,eU))*br*mix(1.,.55+.75*ao,tisM);
@@ -2074,7 +2074,48 @@ const AU=(()=>{let c,out,on=true,hum,humG,noise;
     blink(){THEME.sBlink(tone,hiss);},move(e){THEME.sMove(tone,hiss,e);},poke(){THEME.sPoke(tone,hiss);},change(){THEME.sChange(tone,hiss);}};
 })();
 
-const ED={v:{age:0,pupil:0},u:new Float32Array(40),pose:[0]};ED.u.set([0,1,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,1,1, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]);const edToggle=()=>{},edSave=()=>{};
+// ---------- the editor: hidden until E is pressed; everything it sets lives in the address, so a link is a saved eye ----------
+const ED=(()=>{
+  const D={p:0,seed:0,outer:'',inner:'',ring:.34,pupil:0,second:'#7fa8c9',amount:0,where:140,width:80,middle:0,yellow:0,red:0,age:0,skin:0,flush:1,length:1,curl:0,thick:1,many:1,lashcol:'#6b3f22',tint:0,mascara:0,shade:'#8c5648',shadow:0,shimmer:0,line:'#0f0c0c',liner:0,wing:0,under:0,lens:'#3f86c8',lensamt:0,edge:0,lx:0,ly:0};
+  // what each slider may be: least, most
+  const R={p:[0,6],seed:[0,999],ring:[.18,.62],pupil:[-.06,.10],amount:[0,1],where:[0,360],width:[10,180],middle:[0,1],yellow:[0,1],red:[0,.8],age:[0,1],skin:[-.10,1.5],flush:[.35,1.9],length:[.3,1.6],curl:[-.7,.8],thick:[.6,1.8],many:[.05,1],tint:[0,1],mascara:[0,1],shadow:[0,1],shimmer:[0,1],liner:[0,1],wing:[0,1],under:[0,1],lensamt:[0,1],edge:[0,1],lx:[-1,1],ly:[-1,1]};
+  const PLACE=[['Iris',[['p','Colour',IRIS.map(i=>i.n)],['outer','Outer colour'],['inner','Inner colour'],['ring','Inner ring size'],['pupil','Pupil size'],['seed','New pattern',1]]],
+    ['Second iris colour',[['second','Colour'],['amount','Strength'],['where','Where'],['width','How wide'],['middle','Only near the pupil']]],
+    ['Eye',[['age','Age'],['red','Redness'],['yellow','Yellowing']]],['Skin',[['skin','Skin tone'],['flush','Pinkness']]],
+    ['Lashes',[['length','Length'],['curl','Curl'],['thick','Thickness'],['many','How many'],['lashcol','Colour'],['tint','Colour strength'],['mascara','Mascara']]],
+    ['Make-up',[['shade','Eyeshadow'],['shadow','Shadow strength'],['shimmer','Shimmer'],['line','Eyeliner'],['liner','Liner thickness'],['wing','Wing'],['under','Under the eye']]],
+    ['Contact lens',[['lens','Colour'],['lensamt','Colour strength'],['edge','Visible edge']]]];
+  const v={...D},u=new Float32Array(40),t=new Float32Array(40),hex=/^#[0-9a-f]{6}$/i,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),lin=h=>rgb(h).map(x=>Math.pow(x,2.2));
+  const goal=()=>{const a=v.age,gr=ss(.45,1,a)*.75,lc=lin(v.lashcol).map((x,i)=>mix(x*.55,[.30,.285,.27][i],gr));t.set([v.skin,v.flush,a,0,...lin(v.shade),v.shadow,...lin(v.line).map(x=>x*.8),v.liner,v.liner>0?v.wing:0,v.mascara,v.shimmer,v.under,v.length*(1-.20*a),v.curl-.15*a,v.thick*(1-.14*a),v.many*(1-.40*a),...lc,max(v.tint,gr),...lin(v.lens),v.lensamt,max(v.edge,v.lensamt*.55),0,ss(.40,1,a)*.9,min(1,v.yellow*.8+.38*a),v.where*PI/180-PI,v.width>=180?3.3:v.width*PI/360,v.middle?mix(.85,.28,v.middle):0,0,...lin(v.second),v.amount]);};
+  goal();u.set(t);
+  return {D,R,PLACE,v,u,t,hex,rgb,goal,pose:[0,0,0,0],open:false,el:null,on:false};
+})();
+function edGlide(dt){const k=1-exp(-dt/.11);for(let i=0;i<40;i++)ED.u[i]=abs(ED.t[i]-ED.u[i])<1e-4?ED.t[i]:mix(ED.u[i],ED.t[i],k);ED.pose=[ED.u[16]*.3,ED.u[17]*.2,ED.u[18]*.03,ED.u[19]*.2];}
+let edT=0,edW=0;
+function edIris(now){clearTimeout(edT);edT=setTimeout(()=>{const v=ED.v,b=IRIS[v.p]||IRIS[0];let n=v.p;if(v.outer||v.inner||v.ring!==ED.D.ring){const f=v.outer?ED.rgb(v.outer).map(x=>x*.80):b.f,c=v.inner?ED.rgb(v.inner).map(x=>x*.85):b.c;n=THEME.presets;IRIS[n]={f,d:v.outer?f.map(x=>x*.17):b.d,c,p:v.inner?c.map(x=>x*.42):b.p,m:[v.ring,b.m[1]*(.6+v.ring*1.2),0,b.m[3]],s:b.s};}S.preset=v.p;THEME.iris(n,v.seed?v.seed*3.17:THEME.seed);},now?0:140);}
+// into the address, and back out of it
+function edSave(){const v=ED.v,D=ED.D,o=[];{const l=S.keyT,d=K0;v.lx=v.ly=0;if(hypot(l[0]-d[0],l[1]-d[1])>.01){v.lx=+l[0].toFixed(3);v.ly=+l[1].toFixed(3);}}for(const k in D)if(v[k]!==D[k]&&v[k]!=='')o.push(k+'='+(typeof v[k]==='number'?+v[k].toFixed(3):v[k].replace('#','')));
+  clearTimeout(edW);edW=setTimeout(()=>{try{history.replaceState(null,'',location.pathname+location.search+(o.length?'#'+o.join('&'):''));}catch{}},250);}
+function edLoad(first){const v=ED.v,q=new URLSearchParams(location.hash.slice(1)),old=[v.p,v.seed,v.outer,v.inner,v.ring].join();Object.assign(v,ED.D);for(const [k,x] of q){if(!(k in ED.D))continue;if(ED.R[k]){const n=parseFloat(x),[a,b]=ED.R[k];if(isFinite(n))v[k]=k==='p'||k==='seed'?Math.round(clamp(n,a,b)):clamp(n,a,b);}else if(ED.hex.test('#'+x))v[k]='#'+x.toLowerCase();}
+  if(v.lx||v.ly){const r=v.lx*v.lx+v.ly*v.ly;S.keyT=norm3([v.lx,v.ly,sqrt(max(1-r,.04))]);}else S.keyT=[...K0];ED.goal();if(first){ED.u.set(ED.t);S.key=[...S.keyT];}if([v.p,v.seed,v.outer,v.inner,v.ring].join()!==(first?'0,0,,,0.34':old))edIris(true);if(ED.el)edShow();}
+function edSet(k,x){ED.v[k]=x;if(k==='p'){ED.v.outer=ED.v.inner='';ED.v.ring=ED.D.ring;}if(['p','seed','outer','inner','ring'].includes(k))edIris();if((k==='second')&&!ED.v.amount)ED.v.amount=.9;if(k==='shade'&&!ED.v.shadow)ED.v.shadow=.6;if(k==='line'&&!ED.v.liner)ED.v.liner=.4;if(k==='lens'&&!ED.v.lensamt)ED.v.lensamt=.85;if(k==='lashcol'&&!ED.v.tint)ED.v.tint=.9;ED.goal();edSave();edShow();}
+function edShow(){if(!ED.el)return;const b=IRIS[ED.v.p]||IRIS[0],hx=(c,g)=>'#'+c.map(x=>Math.round(clamp(x/g,0,1)*255).toString(16).padStart(2,'0')).join('');for(const i of ED.el.querySelectorAll('[data-k]')){const k=i.dataset.k;if(i===document.activeElement&&i.type==='color')continue;i.value=ED.v[k]===''?hx(k==='outer'?b.f:b.c,k==='outer'?.80:.85):ED.v[k];}}
+function edRandom(){const v=ED.v,r=random,pick=a=>a[floor(r()*a.length)],h=(a,s,l)=>{const f=n=>{const k=(n+a/30)%12;return Math.round(255*(l-s*min(l,1-l)*max(-1,min(k-3,9-k,1)))).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);};Object.assign(v,ED.D,{p:floor(r()*7),seed:1+floor(r()*998),skin:r()<.45?.2*r()-.05:r()*1.4,flush:.7+.7*r(),length:.7+.7*r(),curl:-.2+.6*r(),many:.55+.45*r(),age:r()<.35?r():0,pupil:-.02+.06*r()});
+  if(r()<.4){v.outer=h(pick([28,38,95,150,195,210,265]),.15+.5*r(),.30+.28*r());v.inner=h(pick([22,32,42,48]),.45+.4*r(),.26+.22*r());}if(r()<.3){v.second=h(pick([25,45,200,120]),.5,.45);v.amount=.9;v.where=Math.round(r()*360);v.width=40+Math.round(r()*110);}if(r()<.45){v.shade=h(r()*360,.3+.4*r(),.28+.3*r());v.shadow=.35+.5*r();v.shimmer=r()<.5?r():0;}if(r()<.5){v.liner=.2+.6*r();v.wing=r()<.6?r():0;v.mascara=.5+.5*r();}if(r()<.2){v.lens=h(pick([200,270,150,0,45]),.7,.45);v.lensamt=.9;}
+  ED.goal();edIris();edSave();edShow();}
+function edToggle(){ED.open=!ED.open;if(!ED.el){const st=document.createElement('style');st.textContent=`.ed{position:fixed;top:14px;right:14px;bottom:14px;width:min(310px,calc(100vw - 28px));display:flex;flex-direction:column;box-sizing:border-box;background:rgba(27,21,19,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:#f4ebe5;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;border-radius:12px;overflow:hidden;cursor:default;user-select:none;z-index:5}
+.ed[hidden]{display:none}.ed header,.ed footer{display:flex;gap:8px;align-items:center;padding:12px 14px}.ed header{justify-content:space-between;font-size:15px;font-weight:600}.ed main{overflow-y:auto;flex:1;padding:0 14px 6px;scrollbar-width:thin;scrollbar-color:#7a675d transparent}
+.ed h2{font-size:13px;font-weight:600;margin:16px 0 6px;color:#e6b98c}.ed section:first-child h2{margin-top:2px}.ed label{display:grid;grid-template-columns:122px 1fr;align-items:center;min-height:30px;gap:10px}.ed input[type=range]{width:100%;margin:0;accent-color:#d99a5b;cursor:pointer}.ed input[type=color]{width:46px;height:24px;padding:0;border:1px solid #6d5b52;border-radius:6px;background:none;cursor:pointer}
+.ed select,.ed button{font:inherit;color:inherit;background:#43362f;border:1px solid #66544a;border-radius:7px;padding:6px 10px;cursor:pointer}.ed select{width:100%;box-sizing:border-box;padding:5px 6px}.ed button:hover{background:#544338}.ed button[aria-pressed=true]{background:#d99a5b;color:#20160f;border-color:#d99a5b}.ed :focus-visible{outline:2px solid #ffd2a1;outline-offset:1px}.ed .do{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.ed footer{border-top:1px solid #46382f}.ed footer button{flex:1;padding:8px 6px}.ed .x{padding:2px 9px;line-height:1.4}.ed p{margin:8px 0 2px;color:#cbb9ae}`;document.head.append(st);
+    const el=ED.el=document.createElement('aside');el.className='ed';el.setAttribute('aria-label','Eye editor');const row=([k,n,o])=>{const r=ED.R[k];return o===1?`<label><span>Pattern</span><button data-new="1">${n}</button></label>`:`<label><span>${n}</span>${o?`<select data-k="${k}">${o.map((x,i)=>`<option value="${i}">${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>`:r?`<input type="range" data-k="${k}" min="${r[0]}" max="${r[1]}" step="${(r[1]-r[0])/200}">`:`<input type="color" data-k="${k}">`}</label>`;};
+    const acts=[['a','Affection'],['s','Sadness'],['t','Tiredness'],['u','Suspicion'],['g','Fear'],['h','Pain']],does=[['b','Camera flash'],['k','Loose lash'],['w','Webcam reflection'],['n','React to claps']];
+    el.innerHTML=`<header><span>Eye editor</span><button class="x" data-x="1" aria-label="Close the editor">Close</button></header><main>${ED.PLACE.map(([h,r])=>`<section><h2>${h}</h2>${r.map(row).join('')}</section>`).join('')}<section><h2>Feelings</h2><div class="do">${acts.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('')}</div></section><section><h2>Reactions</h2><div class="do">${does.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('')}</div><p>The webcam and microphone stay on this computer.</p></section></main><footer><button data-r="1">Random</button><button data-z="1">Reset</button><button data-c="1">Copy link</button></footer>`;
+    el.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;edSet(k,k==='p'?+e.target.value:ED.R[k]?+e.target.value:e.target.value);});
+    el.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.x)edToggle();else if(d.new)edSet('seed',1+floor(random()*998));else if(d.r)edRandom();else if(d.z){Object.assign(ED.v,ED.D);S.keyT=[...K0];ED.goal();edIris();edSave();edShow();}else if(d.do){await FXK[d.do]();edLit();}else if(d.c){edSave();await new Promise(r=>setTimeout(r,280));let ok=true;try{await navigator.clipboard.writeText(location.href);}catch{ok=false;}b.textContent=ok?'Copied':'Copy the address';setTimeout(()=>{b.textContent='Copy link';},1800);}});
+    for(const t of ['pointerdown','pointerup','pointermove','wheel','contextmenu'])el.addEventListener(t,e=>e.stopPropagation());document.body.append(el);}
+  ED.el.hidden=!ED.open;edShow();edLit();if(ED.open)ED.el.querySelector('select').focus({preventScroll:true});}
+function edLit(){if(!ED.el)return;for(const b of ED.el.querySelectorAll('[data-do]')){const k=b.dataset.do,n={a:'affection',s:'sadness',t:'tiredness',u:'suspicion',g:'fear',h:'pain'}[k];if(n||k==='w'||k==='n')b.setAttribute('aria-pressed',n?FX.mood===n:k==='w'?!!CAM.on:!!MIC.on);}}
+addEventListener('hashchange',()=>edLoad());
 
 // ---------- feelings, reflexes, touch ----------
 // A feeling is only ever lids, blinks, pupil and gaze. Every number below is an offset from the resting eye, and all of them glide, so one feeling melts into the next.
@@ -2083,8 +2124,8 @@ const EXPR={affection:{u:-.048,l:-.088,sk:.03,p:.055,gap:1.3,close:.15,hold:.07,
   sadness:{u:-.092,l:-.010,sk:.19,ls:-.05,c:.015,p:.012,gap:1.15,close:.12,hold:.06,open:.34,gy:-.105,slow:.7,wet:.5,weep:1},
   tiredness:{u:-.175,l:-.004,sk:.05,p:-.012,gap:.62,close:.18,hold:.13,open:.55,gy:-.05,slow:.8,droop:1,irr:.20,bags:1},
   suspicion:{u:-.150,l:-.118,sk:-.15,ls:.08,c:-.035,p:-.014,gap:2.1,close:.07,hold:.02,open:.17,slow:.35,side:1},
-  fear:{u:.080,l:.016,sk:.13,c:.055,p:.080,gap:.60,close:.055,hold:.01,open:.13,dart:1,shake:.45,rush:.8},
-  pain:{u:-.200,l:-.150,sk:-.13,ls:.05,c:-.05,p:.040,gap:.60,close:.07,hold:.40,open:.36,squeeze:1,shake:1,irr:.26,wet:.7,rush:.55}};
+  fear:{u:.080,l:.016,sk:.13,c:.055,p:.050,gap:.60,close:.055,hold:.01,open:.13,dart:1,shake:.45,rush:.8},
+  pain:{u:-.200,l:-.150,sk:-.13,ls:.05,c:-.05,p:.022,gap:.60,close:.07,hold:.40,open:.36,squeeze:1,shake:1,irr:.26,wet:.7,rush:.55}};
 const EX0={u:0,l:0,sk:0,ls:0,c:0,p:0,gap:1,close:.075,hold:.025,open:.20,gy:0,slow:0,wet:0,weep:0,droop:0,irr:0,bags:0,side:0,dart:0,shake:0,rush:0,squeeze:0},EX={...EX0};
 const FX={mood:null,weepT:0,weeping:false,nod:0,nodT:6,sq:0,dx:0,dy:0,dT:0,glT:0,glance:0,
   app:0,pt:0,pd:9,fT:0,hab:0,cur:0,kick:[0,0], // startle
@@ -2120,9 +2161,9 @@ let mLoose=null;const loose=p=>{if(!LO.on)return;if(!mLoose){const g=[],ix=[],n=
 // ---------- rubbing ----------
 const RU={on:0,arm:null,c:[0,.4],d:[0,0],v:[0,0],p:0,cl:0,wait:0,red:0,rc:[0,.35],o:[0,0]};
 function rubStart(q){RU.on=1;RU.c=[...q];RU.d=[0,0];RU.v=[0,0];S.hold=0;S.last=S.t;}
-function rubStep(dt){const r=RU;if(r.on){const q=under(),t=[q[0]-r.c[0],q[1]-r.c[1]],l=hypot(...t),m=.21;if(l>m){for(const i of [0,1]){const s=t[i]*(1-m/l);r.c[i]+=s;t[i]*=m/l;}}
+function rubStep(dt){const r=RU;if(r.on){const q=under(),t=[q[0]-r.c[0],q[1]-r.c[1]],l=hypot(...t),m=.27;if(l>m){for(const i of [0,1]){const s=t[i]*(1-m/l);r.c[i]+=s;t[i]*=m/l;}}
     const o=[r.c[0]+r.d[0],r.c[1]+r.d[1]];for(const i of [0,1])r.d[i]=kd(r.d[i],t[i],dt,.035);const n=[r.c[0]+r.d[0],r.c[1]+r.d[1]],mv_=hypot(n[0]-o[0],n[1]-o[1]),near=ss(1.5,.9,hypot(n[0]*.8+.1,n[1]));r.p=kd(r.p,1,dt,.07);r.cl=kd(r.cl,.985*near,dt,.075);r.wait=.16;
-    r.red=min(1,r.red+mv_*.16*near);if(mv_>0)for(const i of [0,1])r.rc[i]=kd(r.rc[i],n[i],mv_,.5);S.irr=min(.75,S.irr+mv_*.022*near);S.last=S.t;S.nextBlink=S.t+.9;
+    r.red=min(1,r.red+mv_*.30*near);if(mv_>0)for(const i of [0,1])r.rc[i]=kd(r.rc[i],n[i],mv_,.5);S.irr=min(.75,S.irr+mv_*.022*near);S.last=S.t;S.nextBlink=S.t+.9;
     if(LO.on&&!LO.over&&mv_>0){LO.x+=(n[0]-o[0])*.3;LO.a+=mv_*.8;}}
   else{r.p=kd(r.p,0,dt,.09);for(const i of [0,1]){r.v[i]+=(-r.d[i]*620-r.v[i]*26)*dt;r.d[i]+=r.v[i]*dt;if(abs(r.d[i])<1e-5&&abs(r.v[i])<1e-3)r.d[i]=r.v[i]=0;}if((r.wait-=dt)<0)r.cl=r.cl<.004?0:kd(r.cl,0,dt,.13);r.red=max(0,r.red-dt*(.012+.030*r.red));if(r.p<1e-4)r.p=0;}}
 // ---------- the window can be moved ----------
@@ -2160,10 +2201,10 @@ function fxStep(dt){
   const f=now-FX.flT;FX.le=f<.050?1:f<.6?exp(-(f-.050)/.040):0;FX.red=f<.085?1:f<.9?exp(-(f-.085)/.075):0;if(FX.red<.004)FX.red=0;FX.glare=kd(FX.glare,0,dt,1.5);
   // lids held open: the film thins, breaks, and stings; in the end they shut whether you like it or not
   if(FX.dryK){FX.dryT+=dt;S.nextBlink=max(S.nextBlink,now+.5);if(!S.bl)FX.dry=min(1.3,FX.dry+dt*(.050+.030*FX.dry));S.irr=min(.9,S.irr+dt*.045*FX.dry);if(FX.dry>=1.3)dryEnd();}
-  rubStep(dt);lightStep(dt);driftLash(dt);camStep();micStep(dt);}
+  edGlide(dt);rubStep(dt);lightStep(dt);driftLash(dt);camStep();micStep(dt);}
 function dryEnd(){if(!FX.dryK)return;FX.dryK=false;const d=min(FX.dry,1);S.last=S.t;blink({force:true,close:.085,hold:.06+.30*d,open:.34,amp:1,then:()=>{FX.dry=0;S.film=1;}});if(d>.35){FX.again=[[S.t+.95+.3*d,{close:.06,hold:.05,open:.20}],[S.t+1.5+.3*d,{close:.06,hold:.03,open:.20}]];CR.fill=max(CR.fill||0,1.4*d);}S.nextBlink=S.t+3.4;}
 function fxPut(){const h=RU,q=[0,.03,.9],w=F[3]*q[0]+F[7]*q[1]+F[11]*q[2]+F[15];FX.eye=[(F[0]*q[0]+F[4]*q[1]+F[8]*q[2]+F[12])/w,(F[1]*q[0]+F[5]*q[1]+F[9]*q[2]+F[13])/w];
-  const c=[S.key[1]*K0[2]-S.key[2]*K0[1],S.key[2]*K0[0]-S.key[0]*K0[2],S.key[0]*K0[1]-S.key[1]*K0[0]],d=S.key[0]*K0[0]+S.key[1]*K0[1]+S.key[2]*K0[2];put('ro',...c,1/(1+d));
+  const l=hypot(S.key[0],S.key[2]),dp=Math.asin(K0[1])-Math.asin(S.key[1]);put('ro',S.key[2]/l,S.key[0]/l,cos(dp),sin(dp));
   put('ex',EX.sk,EX.ls,EX.bags*.5+(ED.v.age||0)*.9,0);put('fx',FX.red,ss(.10,1.05,FX.dry)*(1-ss(.5,.9,S.blink)*0),3.7,max(EX.squeeze*.55+.45*FX.sq,ss(.985,1,S.blink)*(S.bl&&S.bl.hold>.2?.7:0)));
   put('rub',h.c[0],h.c[1],h.d[0],h.d[1]);put('ru2',h.p,ss(0,1,h.red),h.rc[0],h.rc[1]);put('la',LO.x,LO.y,LO.a,LO.L);put('lb',LO.k,LO.on,LO.w,0);F.set(ED.u,SLOT.ed);}
 
@@ -2247,7 +2288,7 @@ function moveBody(dt){
   S.hold=kd(S.hold,S.down&&!S.drag&&!RU.on&&S.t-S.downT>.13?1:0,dt,S.down?.16:.30);
   S.sleep=act>45&&far&&!THEME.starts?min(1,S.sleep+dt*.14):max(0,S.sleep-dt*2.2);
   S.startle=kd(S.startle,0,dt,.55);S.glitch=kd(S.glitch,0,dt,.16);
-  S.irr=clamp(S.irr+(S.hold*.055+(S.irr<EX.irr?.09:0)-(S.irr>max(.06,EX.irr)?(CR.act>0?.004:.013):0))*slow,.04,1);S.wet=kd(S.wet,min(1,.15+.85*S.irr+EX.wet*.6)*(1-.7*min(FX.dry,1)),slow,2.5);
+  S.irr=clamp(S.irr+(S.hold*.055+(S.irr<EX.irr?.09:0)+(S.irr<ED.v.red?.12:0)-(S.irr>max(.06,EX.irr,ED.v.red)?(CR.act>0?.004:.013):0))*slow,.04,1);S.wet=kd(S.wet,min(1,.15+.85*S.irr+EX.wet*.6)*(1-.7*min(FX.dry,1)),slow,2.5);
   S.speed=kd(S.speed,0,dt,.25);S.arouse=kd(S.arouse,clamp(S.speed*.25+EX.rush,0,1),dt,.8);
   S.squint=kd(S.squint,.75*S.hold+.25*S.irr+.62*CR.I+.55*FX.glare+.5*FX.sq,far?dt:0,.12);
   // light reflex: quick to close, slow to open, never quite steady
@@ -2310,7 +2351,7 @@ function setup(){
   put('lid',max(.07,.425+(S.pit>0?.42:.60)*S.pit+wide),max(.20,.505-.20*S.pit-S.squint*.13+S.startle*.03+CR.quiv+EX.l-.03*FX.sq+shake*.6),S.blink,.06*S.pit-.02*S.squint+EX.c);fxPut();
   put('gaze',...g,S.lag);
   put('key',...kdv,THEME.keyI(S));put('keyC',...THEME.keyC(S),S.glitch);
-  put('cur',...L,FX.le>.003?250*FX.le:THEME.curI(S)*mix(1,.55,zk));put('curC',...(FX.le>.003?[1,.965,.93]:THEME.curC(S)),S.hold);
+  put('cur',...L,FX.le>.003?165*FX.le:THEME.curI(S)*mix(1,.55,zk));put('curC',...(FX.le>.003?[1,.965,.93]:THEME.curC(S)),S.hold);
   put('pup',S.pupil,ss(.05,1,S.irr),S.wet,S.retA*(1+.5*S.hold));
   put('misc',S.zm,S.beat,S.film||0,S.frame%1024);
   put('res',RT.w,RT.h,(RT.h/1440)*THEME.dof*Math.pow(min(z,12),.72)*Math.pow(max(z/12,1),.60),S.boot);
@@ -2354,7 +2395,7 @@ function render(){
     const c=i===1?cK:cC;gl.disable(gl.DEPTH_TEST);into(c.fa);use(P.smin,{tS:i===1?shK:shC,uN:[512,512]});quad();into(c.fb);use(P.smin,{tS:c.a,uN:[128,128]});quad();gl.enable(gl.DEPTH_TEST);}
   gl.disable(gl.POLYGON_OFFSET_FILL);
   // what the cornea sees: the same lids and lashes, from its own apex
-  if(moved(3,[...pose,CAM.n],.005)){into(T.mirF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(CAM.on&&CAM.n){gl.disable(gl.DEPTH_TEST);use(P.mcam,{tS:CAM.tx,uK:[.62,.465,CAM.gain??7,.02]});quad();gl.enable(gl.DEPTH_TEST);}draw(mSkinLo,P.mSkin,{uMV:S.mv});draw(mLash,P.mLash,{uPass:3,uMV:S.mv},mLash.count);mips(T.mir);}
+  if(moved(3,[...pose,CAM.n],.005)){into(T.mirF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(CAM.on&&CAM.n){gl.disable(gl.DEPTH_TEST);use(P.mcam,{tS:CAM.tx,uK:[.88,.66,CAM.gain??7,.02]});quad();gl.enable(gl.DEPTH_TEST);}draw(mSkinLo,P.mSkin,{uMV:S.mv});draw(mLash,P.mLash,{uPass:3,uMV:S.mv},mLash.count);mips(T.mir);}
   gl.clearColor(0,0,0,0);into(RT.ms);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const L={uPass:0,tSK:shK,tSC:shC,tSKm:cK.b,tSCm:cC.b,tEnv:T.env,tMir:T.mir};
   const hi=S.z>1.8;draw(hi?mSkinHi:mSkinMid,P.skin,{...L,...T.skin,uDm:DM()});{const m=S.z>5?mLashHi:mLashMid,f=S.z>8?mFuzzHi:mFuzz,K={...L,...T.skin,uDm:DM()};if(S.z>7&&nearLash()){const q=mNear,r=q.n-NEAR;draw(q.lx,P.lash,L,NEAR);draw(q.lr,P.lash,L,r);draw(q.sx,P.sleeve,K,NEAR);draw(q.sr,P.sleeve,K,r);}else{draw(m,P.lash,L,m.count);if(S.z>1.8||Q.hq){const s=S.z>2.6?mSleeve:mSleeveLo;draw(s,P.sleeve,K,s.count);}}draw(f,P.fuzz,{...L,...T.skin,uDm:DM()},f.count);if(S.blink<.6)draw(mChair,P.chair,{...L,...T.skin,uDm:DM()},mChair.count);}
@@ -2415,10 +2456,11 @@ function point(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.widt
   if(S.drag){S.orbitT[0]=clamp(S.orbitT[0]-(x-S.px)*1.1,-.75,.75);S.orbitT[1]=clamp(S.orbitT[1]-(y-S.py)*.7,-.42,.42);}
   S.px=x;S.py=y;S.last=S.t;S.inside=true;}
 function wake(){S.sleep=min(S.sleep,.24);S.startle=1;S.last=S.t;S.glitch=1;}
-const next=n=>{if(S.change!==null)return;S.change=n;blink({force:true,close:.085,hold:.16,open:.30,then:()=>{S.preset=((n%THEME.presets)+THEME.presets)%THEME.presets;THEME.iris(S.preset,random()*1000);S.change=null;S.startle=.7;S.glitch=1;AU.change();}});};
+const next=n=>{if(S.change!==null)return;S.change=n;blink({force:true,close:.085,hold:.16,open:.30,then:()=>{S.preset=((n%THEME.presets)+THEME.presets)%THEME.presets;Object.assign(ED.v,{p:S.preset,seed:1+floor(random()*998),outer:'',inner:'',ring:ED.D.ring});THEME.iris(S.preset,ED.v.seed*3.17);edSave();edShow();S.change=null;S.startle=.7;S.glitch=1;AU.change();}});};
 const ptr=new Map();let pinch=0,tap=0;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{AU.start();ptr.set(e.pointerId,e);try{cv.setPointerCapture(e.pointerId);}catch{}point(e);
+  if(ptr.size===3){S.down=0;edToggle();return;}
   if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=hypot(a.clientX-b.clientX,a.clientY-b.clientY);S.down=0;return;}
   if(e.button===2||e.button===1||e.shiftKey){S.drag=1;e.preventDefault();return;}
   S.down=1;S.downT=S.t;S.mvd=0;S.panning=0;S.dive=0;
@@ -2437,7 +2479,7 @@ addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 document.addEventListener('pointerleave',()=>{S.inside=false;S.idleTo=S.t+.9;S.idle=[atan2(S.cur[0]*1.3,2.75),atan2(S.cur[1]*1.3,2.75)];});
 cv.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaMode===1?28:1;S.zoomT=clamp(S.zoomT-e.deltaY*k*.0021,0,LZ);S.dive=0;S.last=S.t;},{passive:false});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.target.closest?.('.ed')&&!/^[a-z]$/.test(k)||/^(text|search)$/.test(e.target.type||''))return;if(k==='c'){if(e.ctrlKey||e.metaKey||e.altKey)return;if(!e.repeat)CR.down();S.last=S.t;AU.start();return;}S.last=S.t;AU.start();
-  if(!(e.ctrlKey||e.metaKey||e.altKey)&&FXK[k]){if(!e.repeat)FXK[k]();return;}
+  if(!(e.ctrlKey||e.metaKey||e.altKey)&&FXK[k]){if(!e.repeat){const q=FXK[k]();if(ED.el)Promise.resolve(q).then(edLit);}return;}
   if(k===' '){e.preventDefault();blink({hold:.12});}else if(k==='f'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});}
   else if(k==='z'){S.dive=S.dive?0:S.zoomT>LZ-.05?-1:1;}else if(k==='x'){S.dive=S.dive?0:-1;}else if(k==='arrowup'||k==='arrowdown'){e.preventDefault();S.dive=0;S.zoomT=clamp(S.zoomT+(k==='arrowup'?.28:-.28),0,LZ);}
   else if(k==='m')AU.mute();else if(k==='p')toggleStats();else if(k==='+'||k==='=')nudge(1);else if(k==='-'||k==='_')nudge(-1);else if(k==='0')nudge(0);else if(k>='1'&&k<='9')next(+k-1);});
@@ -2458,7 +2500,7 @@ async function boot(){
   put('lid',.425,.505,0,0);put('gaze',0,0,1,0);put('res',1,1,1,1);pushFrame();
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bakeNoise();
   const T0=performance.now(),took=[];for(const job of THEME.bakes()){const t=performance.now();job();gl.flush();await idle();took.push(Math.round(performance.now()-t));}
-  THEME.iris(0,THEME.seed);await idle();resize();targets();setup();pushFrame();await warm(idle);resize();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={pt,compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
+  THEME.iris(0,THEME.seed);edLoad(true);await idle();resize();targets();setup();pushFrame();await warm(idle);resize();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={pt,compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
   let last=performance.now();
   // at most two frames on their way to the screen, so the picture keeps up with the mouse and the rest of the PC stays smooth
   const sync=[];let seen=last,gaps=[],away=false;document.addEventListener('visibilitychange',()=>{away=true;});
@@ -2468,7 +2510,7 @@ async function boot(){
     if(away||gap>4000){away=false;last=t-16;gov.iv=[];gov.settle=.6;} // back from another tab; a slow frame is not that
     while(sync.length&&gl.clientWaitSync(sync[0],0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(sync.shift());if(sync.length>1)return;
     const ms=t-last;if(ms<budget()*.86)return;last=t;if(busy())gov.iv=[];else govern(ms);step(even(ms)/1000);timeGPU(render);sync.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();stats();};
-  self.EYE={gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get RT(){return RT;},get scale(){return scale;}};
+  self.EYE={ED,FX,EX,LO,RU,CAM,MIC,gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get RT(){return RT;},get scale(){return scale;}};
   // the page opens on a still of this same frame, so the live eye starts open and simply takes over
   Object.assign(S,{awake:true,blink:0,pb:0,boot:1,nextBlink:S.t+2.6,last:S.t});let shown=0;const reveal=()=>{if(++shown<4)return requestAnimationFrame(reveal);document.documentElement.classList.add('live');};
   if(!self.EYE_MANUAL)requestAnimationFrame(reveal);
