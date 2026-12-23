@@ -807,13 +807,13 @@ void main(){
     a=mix(a,vec3(.300,.285,.262),.55*smoothstep(.600,.500,r)*(1.-tisM));
     a=mix(a,vec3(.70,.655,.585),max(en.w,0.)*.55);a*=mix(vec3(1),vec3(.60,.42,.28),max(-en.w,0.)*.75); // pale ridges at the limbus, a few pigment specks
     pink*=exp(-vec3(.08,.9,.85)*.34*smoothstep(.45,.75,fbm(pw.xy*vec2(11.,17.)+7.)));
-    a=mix(a,pink*(.7+.6*en.z),tisM);a=mix(a,mix(a,vec3(.56,.375,.315),.7),cor2);
+    a=mix(a,pink*(.7+.6*en.z),tisM);a=mix(a,mix(a,vec3(.60,.44,.38),.55),cor2);
     vec3 nb=normalize(nw+.05*vec3(vn(p.xy*26.)-.5,vn(p.xy*26.+9.)-.5,0.)-E2W(vec3(en.xy,0.))*.8-tisM*vec3(fg,0.)*.9);
     vec3 wr=vec3(.50,.36,.30);
     vec3 d1=max((dot(nb,uKey.xyz)+wr)/(1.+wr),0.),dd=max((dot(nb,cl)+wr)/(1.+wr),0.);
     vec3 s3=vec3(mix(sh,sqrt(sh),.6),mix(sh,sqrt(sh),.25),mix(sh,sqrt(sh),.2)),c3=vec3(mix(sc,sqrt(sc),.6),mix(sc,sqrt(sc),.25),sc);
     vec3 ao3=pow(vec3(mix(ao,1.,.22+.25*uLid.z)),vec3(.96,1.01,1.03));
-    col=a*(d1*s3*K/PI+dd*c3*CL/PI+vec3(.150,.152,.154)*(1.+.8*smoothstep(.72,1.,pw.x))*(1.+.7*uLid.z))*ao3;
+    col=a*(d1*s3*K/PI+dd*c3*CL/PI+vec3(.150,.152,.154)*(1.+2.1*smoothstep(.62,.95,pw.x))*(1.+.7*uLid.z))*ao3;
   }
   // ---- through the cornea ----
   float al=0.;
@@ -1125,7 +1125,7 @@ void main(){if(!awake(gl_InstanceID)){gl_Position=vec4(9.,9.,9.,1.);A=0.;W=0.;re
   gl_Position=vec4((pp[v-t])/uDm.zw*2.-1.,0.,1.);}`;
 const FS_TCAU=`in float A;flat in float W;out vec4 o;void main(){o=vec4(W,0.,0.,1.);}`;
 /* the surface itself, as one smooth sheet. Behind the lid it is measured from the globe, so neither the step from lid to eye nor the grid can show in it */
-const FS_TSUR=TWAT+REFZ+`uniform int uK;uniform highp sampler2D tA,tA2;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=sz_()-1;float d=uDm.z/float(s.x+1),s1=.0088/d,s2=.95;int R=int(ceil(s1*2.4));vec4 a=vec4(0),b=vec4(0);
+const FS_TSUR=TWAT+REFZ+`uniform int uK;uniform highp sampler2D tA,tA2;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=sz_()-1;float d=uDm.z/float(s.x+1),s1=.0088/d,s2=1.55;int R=int(ceil(s1*2.4));vec4 a=vec4(0),b=vec4(0);
   for(int i=-R;i<=R;i++){float x=float(i),g=exp(-.5*x*x/(s1*s1)),g2=exp(-.5*x*x/(s2*s2));
     if(uK==0){ivec2 n=clamp(c+ivec2(i,0),ivec2(0),s);vec4 h=H(n),B=Bs(n);float eye=B.w>2.5&&B.w<3.5?1.:0.,w=max(eye,B.w>1.5&&h.x>0.?smoothstep(.0,.010,h.x):0.);a+=g*vec4((B.x+h.x-refz(wp(n)))*w,w,eye,B.w>1.5&&B.w<4.5?1.:0.);b+=vec4(g2*max(h.x,0.),g2,g,0.);}
     else{ivec2 n=clamp(c+ivec2(0,i),ivec2(0),s);vec4 q=texelFetch(tA,n,0),r=texelFetch(tA2,n,0);a+=g*q;b+=vec4(g2*r.x,g2*r.y,g*r.z,0.);}}
@@ -1719,7 +1719,8 @@ function tearBase(){const T_=TR_;into(T_.Bf);gl.enable(gl.DEPTH_TEST);gl.depthFu
   draw(mSkinMid,P.tbs,{uPass:4,uDm:DM()});draw(mGlobe,P.tbg,{uPass:4,uDm:DM()});draw(mFloorHi,P.tbf,{uPass:4,uDm:DM()});gl.disable(gl.DEPTH_TEST);tp(P.tfix,T_.B,{tA:T_.B0.c[0]});
   let i=0;tp(P.tlip,T_.D[0],{tH:T_.A[0].c[0],tB:T_.B.c[0],uK:0});for(const k of [1,2,4,8,16,32]){tp(P.tlip,T_.D[1-i],{tH:T_.A[0].c[0],tD:T_.D[i].c[0],uK:k});i=1-i;}T_.lip=T_.D[i];}
 const cur=()=>TR_.A[0].c[0],flip=a=>{[a[0],a[1]]=[a[1],a[0]];};
-function relax(n){const T_=TR_,B=T_.B.c[0];let L=null;for(let i=0;i<n;i++){if(i%3===0){const k=i%6===0?1:0;L=T_.L[k];tp(P.tlam,L[0],{tH:cur(),tB:B,uK:k?16:4});tp(P.tlb,L[1],{tA:L[0].c[0],uK:0});tp(P.tlb,L[0],{tA:L[1].c[0],uK:1});}
+function relax(n){const T_=TR_,B=T_.B.c[0];let L=null;for(let i=0;i<n;i++){if(i%(n>4?3:4)===0){const k=n>4?+(i%6===0):T_.par=T_.par?0:1; // wide and narrow averages take turns
+    L=T_.L[k];tp(P.tlam,L[0],{tH:cur(),tB:B,uK:k?16:4});tp(P.tlb,L[1],{tA:L[0].c[0],uK:0});tp(P.tlb,L[0],{tA:L[1].c[0],uK:1});}
     tp(P.trel,T_.A[1],{tH:cur(),tB:B,tL:L[0].c[0],uK:i%3});flip(T_.A);}}
 function tearStep(dt,src,ev,n,dab=NO32,wk=[-.05,-9,-9,2.4]){const T_=TR_,B=T_.B.c[0];T_.t+=dt;T_.wk=wk;
   tp(P.tpre,T_.pre[0],{tH:cur(),tB:B,tU:T_.U[0].c[0]});for(const k of [[1,0],[0,1],[3,0],[0,3]]){tp(P.tblur,T_.pre[1],{tA:T_.pre[0].c[0],tA2:T_.pre[0].c[1],uK:[...k,k[0]+k[1]>1?6:3,k[0]+k[1]>1?16:5]});flip(T_.pre);}
