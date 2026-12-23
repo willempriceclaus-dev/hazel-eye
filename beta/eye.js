@@ -723,7 +723,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
     if(S==2&&uEd[3].w>0.){float t2=.034*uEd[3].w;ink=max(ink,.92*uEd[3].w*smoothstep(.056+t2+.010,.056+t2-.008,e)*smoothstep(.026,.044,e)*smoothstep(.22,.42,u_)*smoothstep(XL-.010,XL-.060,P.x));}
     if(uEd[3].x>0.){float wg=uEd[3].x,x0=XL-.16-.20*wg;vec2 A=vec2(x0,edgeU(x0)+.046+.095*uEd[2].w),C=vec2(XL-.030,edgeU(XL-.030)+.018),B=vec2(XL+.10+.46*wg,cantY(XL)+.075+.36*wg),q=P.xy;float tb=sat((q.x-A.x)/(B.x-A.x)),tl=sat((q.x-C.x)/(B.x-C.x));float top=mix(A.y,B.y,tb)-.085*wg*sin(tb*3.1416)*(1.-.35*tb)-q.y,bot=q.y-(q.x<C.x?edgeU(q.x)+.020:mix(C.y,B.y,tl)-.040*wg*sin(tl*3.1416));ink=max(ink,smoothstep(-.0026,.0030,min(top,bot)+jt*.7)*step(q.x,B.x)*step(A.x,q.x)*(S==0?smoothstep(.012,.026,e):1.));}
     ink=sat(ink);}
-  float cov=max(1.-pow(1.-min(shad,.985),1.7),ink*.985); // pigment lies on top: what it covers never gets to see the light that wanders about under the skin
+  float cov=max(1.-pow(1.-min(shad,.985),2.5),ink*.985); // pigment lies on top: what it covers never gets to see the light that wanders about under the skin
   ps*=1.-min(line,1.)*.30;a*=mix(vec3(1.),vec3(.76,.71,.68),min(line,1.));ps*=(1.-cov)*(1.-.85*cov*cov);
   // occlusion
   float yc=creaseY(P.x),k=creaseK(P.x)*(1.-.97*smoothstep(0.,.92,uLid.z))*creaseV(P.x),dc=P.y-yc,ao=1.,fold=S==1?exp(-dc/.030):S==0?exp(min(dc,0.)/.055):0.;
@@ -747,7 +747,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
   vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
-  vec3 lay=cov>0.?mix(uEd[1].rgb*(.92+.22*(fbm(U*31.)-.5)),uEd[2].rgb,ink)*E*ao*cao*cov*mix(1.,pf,.85):vec3(0.);
+  vec3 lay=cov>0.?mix(mix(vec3(dot(uEd[1].rgb,vec3(.3,.6,.1))),uEd[1].rgb,.76)*(.92+.22*(fbm(U*31.)-.5)),uEd[2].rgb,ink)*E*ao*cao*cov*mix(1.,pf,.85):vec3(0.);
   if(cov>0.){float q=ps*(1.-.45*pun);lay=max(lay-cov*a*E*ao*vec3(max(pow(q,.86)-pow(q,1.06),0.),0.,0.)*1.15,lay*.25);} /* red light reaches furthest under the skin and would tint every colour laid on top */
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
   float oil=mix(m.a*(1.-.65*max(shad,ink)),1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
