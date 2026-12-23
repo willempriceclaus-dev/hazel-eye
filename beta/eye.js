@@ -271,7 +271,7 @@ layout(location=4) in vec4 wt; // wet: pull sideways, how wet, droop
 flat out float Wt;
 out vec3 P,T;out vec3 W,Nt;out vec2 U;flat out vec3 K;out vec3 G; // sides of a tube are numbered from 2 up, the two edges of a flat ribbon -1 and 1
 void main(){
-  float t=g.x*mix(1.,g.x,.45),L=a.w,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*.88*(1.14-.20*smoothstep(0.,.30,t))*(uPass==0||uPass==3?1.:.45+.55*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
+  float t=g.x*mix(1.,g.x,.45),L=a.w,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*(.84-.07*smoothstep(.02,.34,t))*mix(mix(.62,1.,smoothstep(.02,.16,t)),1.,smoothstep(4.,9.,uZm.y))*(uPass==0||uPass==3?1.:.45+.55*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
   G=vec3(t*L+.034-min(.034,.07*L),r,0.);r+=uPass==0?max(.00016-r*.03,.45*uZm.x):0.;
   vec3 V=normalize(uPass==0?uCam.xyz-C:uPass==1?uKey.xyz:uPass==2?uCur.xyz-C:mat3(uEye)*vec3(0.,0.,1.1)-C);
   W=normalize(cross(D,V));P=C+W*r*g.y;T=D;Nt=V;
@@ -284,7 +284,7 @@ const VS_SLEEVE=VS_PASS+SHAFT+`layout(location=0) in vec2 g;layout(location=1) i
 out vec3 P,N,Tg;out vec2 U;out vec2 I;flat out int S;out float Cn;
 // distance from the axis and height over the skin, both in hair radii
 vec2 lipP(float u,float H){return u<.52?vec2(mix(3.3,1.46,u/.52),H*pow(smoothstep(0.,1.,u/.52),1.6)):u<.76?vec2(1.30+.16*cos((u-.52)/.24*2.6),H+.15*sin((u-.52)/.24*2.6)):vec2(mix(1.163,1.07,(u-.76)/.24),H+.077-(u-.76)/.24*2.6);}
-void main(){float th=(g.y-2.)*6.2831853,L=a.w,s1=a.y>0.?1.:-1.;S=a.y>0.?0:2;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,min(.034/L,.07),D,Q,R,X,Ns);float rh=c.x;
+void main(){float th=(g.y-2.)*6.2831853,L=a.w,s1=a.y>0.?1.:-1.;S=a.y>0.?0:2;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,min(.034/L,.07),D,Q,R,X,Ns);float rh=c.x*.86;
   // the skin around the root, bent as it really is
   float x=a.x,tk=thick(x),RC=rimC(tk),q=LR(a.y)+a.z-RC,tt=S==0?q/max(creaseY(x)-edgeU(x)-RC,.002):q/(2.7+edgeL(x)-RC);if(S==2)tt=(-.3+sqrt(.09+2.8*max(tt,0.)))/1.4;
   float bb=q<0.?clamp((LR(a.y)+a.z+tk)/(RC+tk),0.,1.)*MB:MB+(1.-MB)*sat(tt),db=q<0.?.011:.010;vec2 u0,u1,u2,i0,i1,i2;skinP(S,x,bb,u0,i0);vec3 P1=skinP(S,x,bb+db,u1,i1)-R,P2=skinP(S,x,bb-db,u2,i2)-R,tb=normalize(P1-P2);tb=normalize(tb-Ns*dot(tb,Ns));vec3 tx=normalize(cross(tb,Ns));if(tx.x<0.)tx=-tx;
@@ -555,7 +555,7 @@ const VS_PIT=`layout(location=0) in vec4 a;layout(location=1) in vec4 b;out vec2
 const FS_PIT=`in vec2 q;flat in vec4 K;layout(location=0) out vec4 o; // K: depth, rim, kind, seed
 void main(){vec2 p=q*mat2(1.,.25*sin(K.w*9.),0.,1.+.35*sin(K.w*5.));float a=atan(p.y,p.x),r=length(p)*(1.+.16*sin(a*2.+K.w*7.)+.10*sin(a*3.+K.w*3.)+.12*(vn(p*3.+K.w*9.)-.5));
   float pit=exp(-pow(r/.78,3.2)),rim=exp(-pow((r-1.18)/.38,2.)),dome=exp(-r*r*.55);
-  if(K.z>1.5){r=length(q*vec2(1.,1.38));o=vec4(K.y*(.5*exp(-pow((r-.70)/.34,2.))-2.3*exp(-r*r*.36))*100.,0.,exp(-r*r*.8)*.30,.42*exp(-r*r*2.2)+.06*exp(-r*r*.8)+2.6*smoothstep(.55,.49,r))*smoothstep(2.15,1.2,length(q));return;} // a lash root: a shallow dent, a thin collar round the shaft, darker skin where the shaft shows through
+  if(K.z>1.5){r=length(q*vec2(1.,K.x));o=vec4(K.y*(.5*exp(-pow((r-.70)/.34,2.))-2.3*exp(-r*r*.36))*100.,0.,exp(-r*r*.8)*.30,.42*exp(-r*r*2.2)+.06*exp(-r*r*.8)+2.6*smoothstep(.465,.41,r))*smoothstep(2.15,1.2,length(q));return;} // a lash root: a shallow dent, a thin collar round the shaft, darker skin where the shaft shows through
   o=K.z<.5?vec4((-K.x*pit+K.y*rim)*100.,pit*.9,0.,0.):vec4((K.y*1.7*dome*(1.-.8*smoothstep(.62,.20,r))-K.x*exp(-pow(r/.40,2.)))*100.,exp(-pow(r/.36,2.)),dome*.55,exp(-pow(r/.46,2.)));o*=smoothstep(2.15,1.2,length(q));}`;
 /* the surface itself, at whatever magnification is asked for. Heights are in hundredths of a unit (120 um).
    glyphic net: furrows join neighbouring points of an uneven triangular lattice, so plateaus come out as
@@ -667,7 +667,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
   float ps=1.;if(rm>0.){ps=(1.-(S==0?.26*smoothstep(.25,-.75,Nd.y)+.34*smoothstep(.85,.12,I.y):.10*smoothstep(.6,.1,I.y))*rm)*(1.-.40*rm*exp(-I.y/.085))*(1.-mar*(.24*cpv+.12*mjv))*(1.-rm*.16*(fbm(U*vec2(74.,131.))-.45));}
   ps*=1.-min(1.5*rt,.68)*mix(.42,1.,smoothstep(3.,8.,uZm.y));ps*=1.-.95*hole; // shade in the mouth of each follicle
-  ps*=1.-.90*Cn;
+  ps*=1.-mix(.45,.90,smoothstep(3.,8.,uZm.y))*Cn;
   a=mix(a,pow(a,vec3(1.05))*.965,wf*(1.-mar)*(1.-.62*wh)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(vec3(1.),vec3(.42,.20,.17),pun);
@@ -712,7 +712,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
     float gr=vn(vec2(q.x*.35,q.y*13.+c.y*40.))-.5,g2=f2>0.?vn(vec2(q.x*1.7,q.y*47.+c.y*90.))-.5:0.,pit=f2>0.?vn(q*vec2(9.,33.))-.5:0.;
     N=normalize(N+t*fine*(-.040+.055*(c.w)+.34*edge)+W*fine*(.030*(tone-.5)+.10*gr+f2*.07*g2)+f2*.035*pit*t);}
   fine*=1.-.55*Wt;edge*=1.-.6*Wt;float tip=smoothstep(.45,1.,U.x),nv0=max(dot(N0,V),0.);
-  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.14*(tone-.5)-.30*lip+.42*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);
+  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.14*(tone-.5)-.30*lip+.42*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);
   vec3 L=uKey.xyz;float sh=shadowKs(P+L*.016),sc=shadowCh(P+normalize(uCur.xyz-P)*.016,N0*.2);vec3 k=uKeyC.rgb*uKey.w*sh,c=(a*.5+tr*.10)*vec3(.075,.075,.078)*2.;
   float tv=dot(t,V),cv=sqrt(max(1.-tv*tv,0.)),tl=dot(t,L),cL=sqrt(max(1.-tl*tl,0.));
   vec3 tb=normalize(t+(N-N0)*.9*fine);float bv=dot(tb,V),bc=sqrt(max(1.-bv*bv,0.)),bl=dot(tb,L),bs=sqrt(max(1.-bl*bl,0.));
@@ -726,7 +726,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   float nv=facing(N,V),fr=.046+.954*pow(1.-nv,5.)*.42,ro=calmR(N,mix(.24,.20,f2));vec3 R=reflect(-V,N),ev=env(R,mix(3.4,mix(1.6,5.6,sqrt(ro)),fine));ev=mix(ev*smoothstep(.6,5.,max(ev.r,ev.b)),ev*smoothstep(.1,3.,max(ev.r,ev.b)),fine);
   c+=ev*vec3(1.,.90,.80)*mix(.06,.22,fine)*mix(1.,smoothstep(.02,.30,nv0),fine)*fr*(uKey.w/2.6)*mix(.18,1.,sh)*mix(1.,.55,tip)*(1.-.30*edge*fine);c*=mix(1.,.72,Wt);c+=Wt*(k*mix(.025,.08,fine)*pow(sat(dot(N0,normalize(L+V))),mix(8.,90.,fine))+.06*min(env(R,2.5)*(uKey.w/2.6),vec3(3.))*(.02+.45*pow(sat(1.-nv0),5.))*mix(.18,1.,sh));c+=uCurC.rgb*at*sc*spec(N,V,cl,calmR(N,.30),.046)*.7;
   // where it leaves the skin it stands in its own shade and a little oil
-  float up=smoothstep(.034,.085,G.x);{float mz=smoothstep(3.,9.,uZm.y);c*=mix(mix(.12,.22,mz),1.,smoothstep(mix(.034,.031,mz),mix(.078,.039,mz),G.x))*mix(mix(.70,1.,up),1.,mz);}// it sinks into the skin over a few pixels instead of ending in a cap
+  float up=smoothstep(.034,.085,G.x);{float mz=smoothstep(3.,9.,uZm.y);c*=mix(mix(.62,.22,mz),1.,smoothstep(mix(.034,.031,mz),mix(.078,.039,mz),G.x))*mix(mix(.70,1.,up),1.,mz);}// it sinks into the skin over a few pixels instead of ending in a cap
   {float fd=clamp(uZm.x*15.,.00002,.016);if((G.x-mix(.034,.020,smoothstep(3.5,6.,uZm.y)))/fd+.12<ign(gl_FragCoord.xy))discard;}
   c*=mix(1.,mix(.30,1.,smoothstep(.0,.26,nv0)),fine);c=mix(min(c,vec3(.16)),c,max(1.-fine,smoothstep(.12,.42,nv0))); // no glitter along the outline
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
@@ -1938,7 +1938,7 @@ const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0
     // pores: sparse and tiny on the lids, larger toward brow, nose and cheek; every lash has its follicle
     for(let i=0;i<17000;i++){const x=(R()-.5)*4.4,y=(R()-.5)*4.4,L=lidNear(x,y);if(R()>mix(.62,.16,L)||y>upB(x)-.05&&y<upB(x)+.09||y<loB(x)+.05&&y>loB(x)-.08&&abs(x+.2)<1.3)continue;
       const z=mix(.0021+.0044*R()*R(),.0013+.0011*R(),L)*(1+.35*ss(-.9,-1.9,x)+.25*ss(.6,1.4,y));pit.push([x,y,z,0,z*mix(.55,.35,L),z*.10,0,R()*6.28]);pores.push([x,y,L]);}
-    for(const l of LL){const s=l[1],e=(s>0?.036:.046)+l[2];pit.push([l[0],s>0?upB(l[0])+e:loB(l[0])-e,l[8]*2.6,0,0,l[8]*.42,2,R()*6.28]);}
+    for(const l of LL){const s=l[1],e=(s>0?.036:.046)+l[2];pit.push([l[0],s>0?upB(l[0])+e:loB(l[0])-e,l[8]*2.6,0,e>.072?1.02:1.36,l[8]*.42,2,R()*6.28]);}
     for(let i=0;i<9;i++){const x=(R()-.5)*3.6,y=(R()-.5)*1.7;if(lidNear(x,y)<.5)pit.push([x,y,.008+.009*R(),0,.0,.0032,1,R()*6]);}
     const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pit.flat()),gl.STATIC_DRAW);const pv=vao([[0,4,pb,1,8,0],[1,4,pb,1,8,4]]);
     const pits=(f,q)=>{into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);use(P.pit,{uQ:q});gl.bindVertexArray(pv.v);gl.drawArraysInstanced(gl.TRIANGLES,0,6,pit.length);gl.disable(gl.BLEND);};
