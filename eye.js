@@ -458,7 +458,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   float ru=smoothstep(.034,.0,r);c=mix(c,vec3(.030,.014,.007),ru*.95);
   for(int i=0;i<8;i++){vec4 s=uSpot[i];float d=length((p-s.xy)*(1.+.5*vn(p*30.)))/max(s.z,1e-4);c=mix(c,uPig*(.6+.8*vn(p*60.)),s.w*smoothstep(1.,.45,d));}
   float hb=textureLod(tH,v,clamp(log2(.0105/tx),0.,7.)).r,cry=smoothstep(.40,.23,hb)*smoothstep(.08,.16,r)*smoothstep(1.,.90,r);c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.60,1.,smoothstep(.12,.52,h))*mix(vec3(1.),vec3(.50,.40,.34),cry); // only the crypts are truly deep
-  float cd=col_(p,r),cn_=.35+.95*vn(q*5.+uSeed+11.);c*=mix(vec3(1.),mix(vec3(.70,.63,.56),vec3(.88,.85,.82),smoothstep(.02,.24,r)),smoothstep(.006,-.030,cd));c*=1.+vec3(.34,.28,.20)*cn_*exp(-pow((cd-.006)/.020,2.))-.22*cn_*exp(-pow((cd+.020)/.013,2.)); // inside the collarette the tissue is thinner and darker
+  float cd=col_(p,r),cn_=.35+.95*vn(q*5.+uSeed+11.);c*=mix(vec3(1.),mix(vec3(.70,.63,.56),vec3(.88,.85,.82),smoothstep(.02,.24,r)),smoothstep(.006,-.030,cd));c*=mix(1.07,.845,smoothstep(-.01,.07,cd));c*=1.+vec3(.34,.28,.20)*cn_*exp(-pow((cd-.006)/.020,2.))-.22*cn_*exp(-pow((cd+.020)/.013,2.)); // inside the collarette the tissue is thinner and darker
   c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.06,1.03,.94),.22*smoothstep(.35,.7,fbm(q*2.+r*4.+uSeed+9.))); // milky stroma
   // cells, once they are large enough to see
   float vis=smoothstep(4.5,1.6,uUm);vec2 dg=vec2(0);if(vis>0.){float sunk=.30+.70*smoothstep(-.012,.030,textureLod(tH,v,min(log2(.0022/tx),6.)).r-h0);vec2 m=rest(p);float go=gold(p,r),de=.16+.56*go,on=vis*smoothstep(.02,.06,r)*smoothstep(1.02,.94,r);
@@ -1210,9 +1210,9 @@ function scleraVessels(seed){
   // real calibres: visible vessels 20 to 90 um across, arcades and capillaries 7 to 12
   const R=rng(seed),fine=[],deep=[],cap=[],mic=[],inward=g=>(x,y,a)=>wrapA(atan2(-y,-x)-a)*g,sg=()=>R()<.5?1:-.8;
   const O1=new Map(),O2=new Map(),jn={occ:O1,oq:60,clear:(x,y)=>hypot(x,y)>1.22},J=p=>R()<p?jn:{};
-  const trunk=(out,side,spread,r0,w,k,len,o)=>{const t=(side>0?0:PI)+(R()-.5)*spread;grow(R,out,cos(t)*r0,sin(t)*r0,t+PI+(R()-.5)*.60,w,k,{ds:.0100,kink:.25,wave:.105,taper:.985,minw:.0005,branch:.055,depth:3,short:1,steps:len,dir:inward(.045),stop:(x,y)=>hypot(x,y)<.575,sp:sg(),...o});};
-  for(const [s,n] of [[1,9],[-1,9]])for(let i=0;i<n;i++)trunk(fine,s,1.30,1.40+.26*R(),.0066*(.42+1.0*R()*R()),.84+.16*R(),74+48*R(),{...J(.40),taper:.9865,kink:.30,wave:.15,branch:.080});
-  for(let i=0;i<7;i++)trunk(fine,R()<.5?1:-1,3.2,1.40,.0020+.0016*R(),.6,64,{...J(.5),taper:.986,kink:.32,wave:.14});
+  const trunk=(out,side,spread,r0,w,k,len,o)=>{const t=(side>0?0:PI)+(R()-.5)*spread;grow(R,out,cos(t)*r0,sin(t)*r0,t+PI+(R()-.5)*.85,w,k,{ds:.0100,kink:.25,wave:.105,taper:.985,minw:.0005,branch:.055,depth:3,short:1,steps:len,dir:inward(.045),stop:(x,y)=>hypot(x,y)<.575,sp:sg(),...o});};
+  for(const [s,n] of [[1,5],[-1,5]])for(let i=0;i<n;i++)trunk(fine,s,1.30,1.40+.26*R(),.0066*(.42+1.0*R()*R()),.84+.16*R(),74+48*R(),{...J(.40),taper:.9850,kink:.33,wave:.15,branch:.060});
+  for(let i=0;i<6;i++)trunk(fine,R()<.5?1:-1,3.2,1.40,.0020+.0016*R(),.6,64,{...J(.5),taper:.986,kink:.32,wave:.14});
   for(let i=0;i<9;i++)trunk(deep,R()<.5?1:-1,2.6,1.5,.0095*(.5+R()),.62,70,{kink:.08,wave:.02,minw:.003,branch:.03,depth:2});
   for(let i=0;i<190;i++){const s=R()<.5?0:PI,t=s+(R()+R()-1)*1.0,r=.70+R()*.80;grow(R,cap,cos(t)*r,sin(t)*r,t+PI+(R()-.5)*2.2,.0011*(.6+R()),.45+.5*R()*ss(.7,1.2,r),{steps:32,ds:.0070,kink:.36,wave:.17,taper:.985,minw:.0005,branch:.07,depth:1,short:1,sp:sg(),dir:inward(.02),stop:(x,y)=>hypot(x,y)<.535,...J(.5)});}
   // marginal arcades: hairpin loops that feed the edge of the cornea
