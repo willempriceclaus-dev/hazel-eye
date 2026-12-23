@@ -714,7 +714,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(uEd[1].w>0.&&S!=2){float h=S==0?I.x/max(creaseY(P.x)-edgeU(P.x),.06):1.+(P.y-creaseY(P.x))/.27;shad=uEd[1].w*smoothstep(.03,.075,I.x)*smoothstep(1.62,.62,h+.10*(fbm(U*7.)-.5))*smoothstep(-1.42,-1.08,P.x)*smoothstep(1.42,1.02,P.x)*(.90+.20*(vn(U*900.)-.5));}
   if(uEd[2].w>0.||uEd[3].w>0.){float u_=lidu(P.x),jt=.0035*(vn(vec2(U.x*57.,1.))-.5)+.0022*(vn(U*210.)-.5),t=uEd[2].w*(.030+.085*smoothstep(.05,.92,u_)),e=I.x+jt;if(S==0&&uEd[2].w>0.)ink=smoothstep(.040+t+.0035,.040+t-.0035,e)*smoothstep(.012,.026,e)*smoothstep(.06,.17,u_)*smoothstep(XL+.004,XL-.030,P.x);
     if(S==2&&uEd[3].w>0.){float t2=.034*uEd[3].w;ink=max(ink,.92*uEd[3].w*smoothstep(.056+t2+.010,.056+t2-.008,e)*smoothstep(.026,.044,e)*smoothstep(.22,.42,u_)*smoothstep(XL-.010,XL-.060,P.x));}
-    if(uEd[3].x>0.){vec2 A=vec2(XL-.10,cantY(XL-.10)+.045),B=vec2(XL+.06+.30*uEd[3].x,cantY(XL)+.045+.17*uEd[3].x),d=B-A,q=P.xy-A;float t3=sat(dot(q,d)/dot(d,d)),ww=(.015+.027*uEd[2].w)*pow(1.-t3,.72);q.y+=.030*sin(t3*3.1416)*uEd[3].x;ink=max(ink,smoothstep(.0028,-.0028,length(q-d*t3)-ww+jt*.6)*smoothstep(1.,.96,t3));}
+    if(uEd[3].x>0.){vec2 A=vec2(XL-.10,cantY(XL-.10)+.045),B=vec2(XL+.08+.38*uEd[3].x,cantY(XL)+.050+.22*uEd[3].x),d=B-A,q=P.xy-A;float t3=sat(dot(q,d)/dot(d,d)),ww=(.015+.027*uEd[2].w)*pow(1.-t3,.72);q.y+=.030*sin(t3*3.1416)*uEd[3].x;ink=max(ink,smoothstep(.0028,-.0028,length(q-d*t3)-ww+jt*.6)*smoothstep(1.,.96,t3));}
     ink=sat(ink);}
   float cov=max(1.-pow(1.-min(shad,.985),1.7),ink*.985); // pigment lies on top: what it covers never gets to see the light that wanders about under the skin
   ps*=1.-min(line,1.)*.42;ps*=(1.-cov)*(1.-.85*cov*cov);
@@ -2081,12 +2081,12 @@ const ED=(()=>{
   const D={p:0,seed:0,outer:'',inner:'',ring:.34,pupil:0,second:'#7fa8c9',amount:0,where:140,width:80,middle:0,yellow:0,red:0,age:0,skin:0,flush:1,length:1,curl:0,thick:1,many:1,lashcol:'#6b3f22',tint:0,mascara:0,shade:'#8c5648',shadow:0,shimmer:0,line:'#0f0c0c',liner:0,wing:0,under:0,lens:'#3f86c8',lensamt:0,edge:0,lx:0,ly:0};
   // what each slider may be: least, most
   const R={p:[0,6],seed:[0,999],ring:[.18,.62],pupil:[-.06,.10],amount:[0,1],where:[0,360],width:[10,180],middle:[0,1],yellow:[0,1],red:[0,.8],age:[0,1],skin:[-.10,1.5],flush:[.35,1.9],length:[.3,1.6],curl:[-.7,.8],thick:[.6,1.8],many:[.05,1],tint:[0,1],mascara:[0,1],shadow:[0,1],shimmer:[0,1],liner:[0,1],wing:[0,1],under:[0,1],lensamt:[0,1],edge:[0,1],lx:[-1,1],ly:[-1,1]};
-  const PLACE=[['Iris',[['p','Colour',IRIS.map(i=>i.n)],['outer','Outer colour'],['inner','Inner colour'],['ring','Inner ring size'],['pupil','Pupil size'],['seed','New pattern',1]]],
-    ['Second iris colour',[['second','Colour'],['amount','Strength'],['where','Where'],['width','How wide'],['middle','Only near the pupil']]],
+  const PLACE=[['Iris',[['p','Color',IRIS.map(i=>i.n)],['outer','Outer color'],['inner','Inner color'],['ring','Inner ring size'],['pupil','Pupil size'],['seed','New pattern',1]]],
+    ['Second iris color',[['second','Color'],['amount','Strength'],['where','Where'],['width','How wide'],['middle','Only near the pupil']]],
     ['Eye',[['age','Age'],['red','Redness'],['yellow','Yellowing']]],['Skin',[['skin','Skin tone'],['flush','Pinkness']]],
-    ['Lashes',[['length','Length'],['curl','Curl'],['thick','Thickness'],['many','How many'],['lashcol','Colour'],['tint','Colour strength'],['mascara','Mascara']]],
-    ['Make-up',[['shade','Eyeshadow'],['shadow','Shadow strength'],['shimmer','Shimmer'],['line','Eyeliner'],['liner','Liner thickness'],['wing','Wing'],['under','Under the eye']]],
-    ['Contact lens',[['lens','Colour'],['lensamt','Colour strength'],['edge','Visible edge']]]];
+    ['Lashes',[['length','Length'],['curl','Curl'],['thick','Thickness'],['many','How many'],['lashcol','Color'],['tint','Color strength'],['mascara','Mascara']]],
+    ['Makeup',[['shade','Eyeshadow'],['shadow','Shadow strength'],['shimmer','Shimmer'],['line','Eyeliner'],['liner','Liner thickness'],['wing','Wing'],['under','Under the eye']]],
+    ['Contact lens',[['lens','Color'],['lensamt','Color strength'],['edge','Visible edge']]]];
   const v={...D},u=new Float32Array(40),t=new Float32Array(40),hex=/^#[0-9a-f]{6}$/i,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),lin=h=>rgb(h).map(x=>Math.pow(x,2.2));
   const goal=()=>{const a=v.age,gr=ss(.45,1,a)*.75,lc=lin(v.lashcol).map((x,i)=>mix(x*.55,[.30,.285,.27][i],gr));t.set([v.skin,v.flush,a,0,...lin(v.shade),v.shadow,...lin(v.line).map(x=>x*.8),v.liner,v.liner>0?v.wing:0,v.mascara,v.shimmer,v.under,v.length*(1-.20*a),v.curl-.15*a,v.thick*(1-.14*a),v.many*(1-.22*a),...lc,max(v.tint,gr),...lin(v.lens),v.lensamt,max(v.edge,v.lensamt*.55),0,ss(.40,1,a)*.62,min(1,v.yellow*.8+.38*a),v.where*PI/180-PI,v.width>=180?3.3:v.width*PI/360,v.middle?mix(.85,.28,v.middle):0,0,...lin(v.second),v.amount]);};
   goal();u.set(t);
@@ -2151,9 +2151,9 @@ function shed1(){const o=LO;blink({force:true,close:.07,hold:.06,open:.22,then:(
 function driftLash(dt){const o=LO;if(!o.on)return;
   if(!o.over){ // half of every eye movement is passed on through the film
     o.x+=(S.yaw-o.gx)*.42;o.y+=(S.pit-o.gy)*.42;const top=eUJ(o.x)-.020,bot=edJ(o.x)+.030,closing=S.blink>o.b;
-    if(o.y>top){const d=o.y-top;o.y=top;o.x-=d*.10;o.a+=d*.55*sin(o.a*2+o.k);o.s=.35+.6*random();}else if(!closing&&o.s>0&&S.blink>.02){const up=min(max(top-o.y,0),dt*7)*o.s;o.y+=up;o.x-=up*.05;o.s=max(0,o.s-up*1.1);}
-    const wet=ss(2.8,5.2,CR.pool)*(CR.act>0?1:0);o.w=kd(o.w,wet,dt,.5);o.y-=dt*(.004+.10*o.w);o.x-=dt*.0012; // it sinks slowly, and is carried toward the nose
-    if(o.w>.35){const to=CR.em.length?CR.em[0].x:CR.spots[1]??-.35;o.x+=clamp(to-o.x,-1,1)*dt*.55*o.w;o.a+=sin(S.t*1.3+o.k)*dt*.25;if(o.y<bot+.05&&abs(to-o.x)<.16&&(CR.em.length||CR.I>.3)&&S.blink<.3)o.over=.001;}
+    if(o.y>top){const d=o.y-top;o.y=top;o.x-=d*.10;o.a+=d*.55*sin(o.a*2+o.k);o.s=.35+.6*random();}else if(!closing&&o.s>0&&S.blink>.02){const up=min(max(top-o.y,0),dt*7)*o.s*(1-.85*o.w);o.y+=up;o.x-=up*.05;o.s=max(0,o.s-up*1.1);}
+    const wet=ss(2.8,5.2,CR.pool)*(CR.act>0?1:0);o.w=kd(o.w,wet,dt,.5);o.y-=dt*(.004+.34*o.w);o.x-=dt*.0012; // it sinks slowly, and is carried toward the nose
+    if(o.w>.35){let to=-.35;for(const e of [...CR.em.map(e=>e.x),...CR.spots])if(abs(e-o.x)<abs(to-o.x))to=e;o.x+=clamp((to-o.x)*4,-1,1)*dt*.34*o.w;o.a+=sin(S.t*1.3+o.k)*dt*.25;if(o.y<bot+.05&&abs(to-o.x)<.22&&(CR.em.length||CR.I>.2)&&S.blink<.3)o.over=.001;}
     if(o.x<-1.02){o.x=-1.02;o.y=kd(o.y,cantY(o.x),dt,.8);}o.y=max(o.y,bot);if(S.blink<.5)o.y=min(o.y,max(top,bot));
     S.irr=min(.42,S.irr+dt*.018);
   }else{ // over the edge and down the cheek in a tear; once the water is gone it stays where it is
