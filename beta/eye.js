@@ -641,7 +641,7 @@ vec4 corneo(vec2 q){vec2 i=floor(q),f=q-i;float p1=-1.,p2=-1.,h1=0.,h2=0.,e1=0.,
   for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=vec2(x,y),id=uCl.xy+i+g,h=h22(id+.5),d=f-g-.5-.50*(h-.5);float l=length(d);if(l>1.15)continue;
     float a=atan(d.y,d.x),k=h21(id+91.),n6=5.+floor(k*2.99),hx=.90/cos(mod(a+h.x*6.3,6.28318/n6)-3.14159/n6),r=(.70+.20*k)*mix(1.,hx,.75)*(1.+.045*sin(a*3.+h.y*6.3)+.020*sin(a*11.+k*20.)+.012*sin(a*23.+k*50.)),e=r-l;if(e<=0.)continue;
     float pr=h21(id+7.),li=pow(h21(id+53.),9.);vec2 tl=h22(id+23.)-.5;
-    float z=pr*.9+dot(d,tl)*1.15+(.24+.4*h.y)*exp(-e*13.)+li*4.2*smoothstep(.30,.0,e)*sat(.25+dot(d/l,normalize(tl+1e-4)));
+    float z=pr*.9+dot(d,tl)*1.15+(.24+.4*h.y)*exp(-e*13.)+li*1.7*smoothstep(.30,.0,e)*sat(.25+dot(d/l,normalize(tl+1e-4)));
     if(pr>p1){p2=p1;h2=h1;p1=pr;h1=z;e1=e;t1=k;l1=li;}else if(pr>p2){p2=pr;h2=z;}}
   return vec4(mix(h2,h1,smoothstep(0.,max(.014,uTx*CF*2.8),e1)),e1,t1,l1*smoothstep(.30,.02,e1));}
 vec2 poly(vec2 p,float s){vec2 i=floor(p),f=p-i;float A=9.,B=9.,t=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),d=g+.12+.76*h22(i+g+s)-f;float l=dot(d,d);if(l<A){B=A;A=l;t=h21(i+g+s+9.);}else if(l<B)B=l;}return vec2(sqrt(B)-sqrt(A),t);}
@@ -655,7 +655,7 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
   h=h*dry-c;h+=(.060*(fbm(p*vec2(61.,83.))-.5)+.030*(vn(p*240.)-.5))*dry+.60*(fbm(p*7.)-.5)+.20*(vn(p*17.+4.)-.5)*(1.-.5*L);
   float vis=smoothstep(7.,2.6,um);vec4 k=vec4(0);float ba=0.;
   if(um<16.&&dry>.01){vec2 n3=net(z*s2*2.45+3.,29.,.17,.25);h-=(n3.x*.020+n3.y*.006)*dry*smoothstep(16.,6.,um);}
-  if(vis>0.&&dry>.01){vec2 q=uCl.zw+d*CF+.42*vec2(vn(p*110.)-.5,vn(p*110.+9.)-.5);k=corneo(q);float w=k.x;
+  if(vis>0.&&dry>.01){vec2 q=uCl.zw+d*CF+.42*vec2(vn(p*110.)-.5,vn(p*110.+9.)-.5);k=corneo(q);k.w*=.30*dry;float w=k.x;
     float f1=smoothstep(.9,.25,um),f2=smoothstep(.22,.07,um);
     if(f1>0.){vec2 r=rot(k.z*40.)*q+.085*vec2(vn(q*5.3)-.5,vn(q*5.3+9.)-.5);w+=f1*(.36*rid(r*vec2(7.,3.2)+k.z*30.)*rid(r*2.1+5.)+.17*rid(r*vec2(23.,15.)));}
     if(f2>0.){w+=f2*(.090*rid(q*62.)*vn(q*17.)+.040*vn(q*171.));
@@ -978,7 +978,7 @@ void main(){
     if(full>0.){nh=vec4(lay(tGN,wi,4.,nh).xyz,nb.w);ab=lay(tGA,wi,2.,ab);}
     float hw=0.;if(uEd[9].w>0.){float ha=atan(q.y,q.x)-uEd[8].x;ha=abs(ha-6.2831853*floor(ha/6.2831853+.5));vec2 hd=q.xy/max(length(q.xy),1e-4);float hm=smoothstep(uEd[8].y+.33,uEd[8].y-.33,ha+1.15*(fbm(q.xy*7.+4.)-.48)+.30*(vn(hd*19.+q.xy*9.)-.5)+.16*(vn(hd*67.+q.xy*7.)-.5)+.55*(nh.w-.5));if(uEd[8].y>3.1)hm=1.;hm*=mix(1.,smoothstep(uEd[8].z+.10,uEd[8].z-.10,rho+.16*(vn(hd*23.)-.5)),step(.001,uEd[8].z));hw=hm*uEd[9].w;} // a second colour in part of the iris
     vec3 a=ab.rgb,a3=textureLod(tIC,uv,lod+2.6).rgb,a5=textureLod(tIC,uv,lod+4.4).rgb;if(hw>0.){vec3 lw=vec3(.40,.48,.12),hc=mix(vec3(dot(uEd[9].rgb,vec3(.3,.6,.1))),uEd[9].rgb,.80)*.66;float m=1./max(dot(a5*a5,lw),.012);a=mix(a,sqrt(hc*min(dot(a*a,lw)*m,3.)),hw);a3=mix(a3,sqrt(hc*min(dot(a3*a3,lw)*m,2.)),hw);a5=mix(a5,sqrt(hc),hw);}float ka=mix(.52,.50,dp),fgk=full*smoothstep(3.5,9.,uZm.y),dpt=fgk*smoothstep(.78,.36,nh.w);a=a*a*ka+(a3*a3*.62+a5*a5*.38)*(1.-ka);a=mix(a,a3*a3*.42+a5*a5*.46,dpt*.74+.16*fgk);if(fgk>.01){float vl=smoothstep(.36,.64,.7*fbm(q.xy*29.+7.)+.3*vn(q.xy*79.));a=mix(a,a3*a3*.40+a5*a5*.44,vl*.58*fgk);dpt=max(dpt,vl*.80*fgk);} /* the tissue is clear jelly: only the front strands are sharp, the deeper they lie the more they drown in it */ // light spreads inside the stroma
-    a*=mix(vec3(1.),vec3(1.24,1.18,1.15),dp);a=max(mix(vec3(dot(a,vec3(.3,.6,.1))),a,1.+.06*dp),0.);{float zc=smoothstep(3.2,.6,uZm.x*12000.);a=mix(a,vec3(dot(a,vec3(.3,.6,.1)))*vec3(1.05,1.,.92),.46*zc)*(1.-.24*zc);} /* single collagen fibres are clear and nearly colorless; the hazel comes from the pigment between them */
+    a*=mix(vec3(1.),vec3(1.24,1.18,1.15),dp);a=max(mix(vec3(dot(a,vec3(.3,.6,.1))),a,1.+.06*dp),0.);{float zc=smoothstep(.95,.22,uZm.x*12000.);a=mix(a,vec3(dot(a,vec3(.3,.6,.1)))*vec3(1.05,1.,.92),.46*zc)*(1.-.24*zc);} /* single collagen fibres are clear and nearly colorless; the hazel comes from the pigment between them */
     vec3 ni=normalize(vec3(-nh.xy*mix(mix(.22,1.,smoothstep(.30,.62,nh.w)),.72,dp)*(1.-.72*dpt),1.));
     vec3 lk=W2E(uKey.xyz),lc=W2E(cl);vec3 k1=normalize(lk+vec3(0,0,.45)),k2=normalize(lc+vec3(0,0,.55));
     // self shadow in the fibre relief
