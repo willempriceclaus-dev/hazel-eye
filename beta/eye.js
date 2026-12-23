@@ -684,9 +684,9 @@ void main(){ // I: at the rim of a sliver of a triangle the card reads this from
 float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 Ng=normalize(N),T=normalize(Tg-Ng*dot(Ng,Tg)),B=cross(Ng,T),V=normalize(uCam.xyz-P);
   float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=has>0.&&I.y<1.?.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5):0.,rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.96:.80,S==0?.34:.30,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
-  vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet)*(1.+uEd[0].z*.85+uFx.w*.35);float line=0.;
-  {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<6;i++){float f=float(i),a0=-.98+.38*f+.12*(h11(f+3.)-.5),d=(an-a0)*rr,w=.0068+.0075*h11(f+9.),l0=.24+.05*h11(f+1.),l1=.42+.55*h11(f+5.)*am,m=smoothstep(l0,l0+.08,rr)*smoothstep(l1,l1-.20,rr)*am*(.45+.55*h11(f+2.));float g=exp(-d*d/(w*w));sl+=vec2(-c.y,c.x)/rr*(d/w)*g*m*1.15*-1.;line+=g*m;}} // lines that fan out from the outer corner
-   if(am>.01&&S==2){float e0=cantY(P.x)-bell(sat((P.x+1.9)/3.45),1.7,1.4)*.45-P.y;for(int i=0;i<4;i++){float f=float(i),y0=.105+.085*f+.020*(vn(vec2(P.x*2.3+f*7.,f))-.5)*2.+.02*P.x*(f-1.),d=e0-y0+.004*(vn(vec2(P.x*21.,f))-.5),w=.0060+.0035*f,m=am*smoothstep(-1.25,-.85,P.x+.10*f)*smoothstep(.95,.35,P.x-.06*f)*(.35+.65*vn(vec2(P.x*3.1+f*5.,9.)));float g=exp(-d*d/(w*w));sl.y+=(d/w)*g*m*.85;line+=g*m*.8;}}} // and under the lower lid
+  vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet)*(1.+uEd[0].z*1.25+uFx.w*.35);float line=0.;
+  {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<6;i++){float f=float(i),a0=-.98+.38*f+.12*(h11(f+3.)-.5),d=(an-a0)*rr,w=.0068+.0075*h11(f+9.),l0=.24+.05*h11(f+1.),l1=.42+.55*h11(f+5.)*am,m=smoothstep(l0,l0+.08,rr)*smoothstep(l1,l1-.20,rr)*am*(.45+.55*h11(f+2.));float g=exp(-d*d/(w*w));sl+=vec2(-c.y,c.x)/rr*(d/w)*g*m*1.9*-1.;line+=g*m;}} // lines that fan out from the outer corner
+   if(am>.01&&S==2){float e0=cantY(P.x)-bell(sat((P.x+1.9)/3.45),1.7,1.4)*.45-P.y;for(int i=0;i<4;i++){float f=float(i),y0=.105+.085*f+.020*(vn(vec2(P.x*2.3+f*7.,f))-.5)*2.+.02*P.x*(f-1.),d=e0-y0+.004*(vn(vec2(P.x*21.,f))-.5),w=.0060+.0035*f,m=am*smoothstep(-1.25,-.85,P.x+.10*f)*smoothstep(.95,.35,P.x-.06*f)*(.35+.65*vn(vec2(P.x*3.1+f*5.,9.)));float g=exp(-d*d/(w*w));sl.y+=(d/w)*g*m*1.35;line+=g*m*.8;}}} // and under the lower lid
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.40)/.075);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
   float wf=0.,wh=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.&&textureLod(tOn,wu,0.).g>.5){vec2 wj=wob(P.xy);vec4 w4=soft9(wu+wj/uDm.zw);wh=smoothstep(.0006,.0030,w4.x);float f=max(w4.z*mix(1.,smoothstep(.22,.62,.62*vn(P.xy*vec2(12.,4.5)+7.)+.38*vn(P.xy*vec2(41.,23.))),1.-mar),w4.y);wf=smoothstep(.04,.80,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
@@ -696,9 +696,9 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float rt=S==1||I.x>.16?0.:max(m.r-.34,0.),mel=m.r-rt*.95,hole=Cn>0.?0.:smoothstep(.34,.56,rt)*smoothstep(4.,9.,uZm.y);if(Cn>0.)rt=min(rt,.10);float bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,.030+.05*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,.36+.26*smoothstep(.55,.12,I.y)+.55*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
   if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*(1.05*exp(-dot(rq,rq)/.18)+.40*exp(-dot(rq,rq)/.60))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
-  mel=max(mel+uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.)),.012);bl*=uEd[0].y;float age=uEd[0].z;
-  if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*.34*smoothstep(.17,.06,length(q-ic-.25-.5*h22(ic+3.))+.05*(vn(U*47.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
-  vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
+  float dk=uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.))+max(uEd[0].x,0.)*.9*max(mel-.15,0.);mel=max(mel+min(dk,0.),.012);dk=max(dk,0.);bl*=uEd[0].y*(1.-.30*min(dk,1.));float age=uEd[0].z;
+  if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*.24*smoothstep(.15,.05,length(q-ic-.25-.5*h22(ic+3.))+.05*(vn(U*47.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
+  vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12)-dk*vec3(1.02,1.50,1.86));
   float cpv=0.,mjv=0.;if(mar>0.){float cp=twig(vec2(U.x*21.,I.y*1.9+3.),.030)*smoothstep(.25,.7,vn(vec2(U.x*8.,4.)))+.6*twig(vec2(U.x*47.+9.,I.y*3.1+8.),.055)*smoothstep(.35,.7,vn(vec2(U.x*13.,9.))),mj=exp(-pow((I.y-.27-.06*(vn(vec2(U.x*14.,1.))-.5))/.055,2.));cpv=cp;mjv=mj;a*=mix(vec3(1.),S==0?vec3(.955,.940,.955):vec3(.985,.950,.835),mar);} // living rim: fine vessels across it, a pinker line where skin turns into mucosa
   // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
   float ps=1.;if(rm>0.){ps=(1.-(S==0?.26*smoothstep(.25,-.75,Nd.y)+.34*smoothstep(.85,.12,I.y):.10*smoothstep(.6,.1,I.y))*rm)*(1.-.40*rm*exp(-I.y/.085))*(1.-mar*(.24*cpv+.12*mjv))*(1.-rm*.16*(fbm(U*vec2(74.,131.))-.45));}
@@ -711,12 +711,12 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(vec3(1.),vec3(.42,.20,.17),pun);
   // make-up
   float ink=0.,shad=0.;
-  if(uEd[1].w>0.&&S!=2){float h=S==0?I.x/max(creaseY(P.x)-edgeU(P.x),.06):1.+(P.y-creaseY(P.x))/.27;shad=uEd[1].w*smoothstep(.03,.075,I.x)*smoothstep(1.62,.62,h+.10*(fbm(U*7.)-.5))*smoothstep(-1.42,-1.08,P.x)*smoothstep(1.42,1.02,P.x)*(.90+.20*(vn(U*900.)-.5));a=mix(a,uEd[1].rgb*(.92+.22*(fbm(U*31.)-.5)),shad*.86);}
+  if(uEd[1].w>0.&&S!=2){float h=S==0?I.x/max(creaseY(P.x)-edgeU(P.x),.06):1.+(P.y-creaseY(P.x))/.27;shad=uEd[1].w*smoothstep(.03,.075,I.x)*smoothstep(1.62,.62,h+.10*(fbm(U*7.)-.5))*smoothstep(-1.42,-1.08,P.x)*smoothstep(1.42,1.02,P.x)*(.90+.20*(vn(U*900.)-.5));a=mix(a,uEd[1].rgb*(.92+.22*(fbm(U*31.)-.5)),1.-pow(1.-min(shad,.985),1.7));}
   if(uEd[2].w>0.||uEd[3].w>0.){float u_=lidu(P.x),jt=.0035*(vn(vec2(U.x*57.,1.))-.5)+.0022*(vn(U*210.)-.5),t=uEd[2].w*(.030+.085*smoothstep(.05,.92,u_)),e=I.x+jt;if(S==0&&uEd[2].w>0.)ink=smoothstep(.040+t+.0035,.040+t-.0035,e)*smoothstep(.012,.026,e)*smoothstep(.06,.17,u_);
     if(S==2&&uEd[3].w>0.){float t2=.034*uEd[3].w;ink=max(ink,.92*uEd[3].w*smoothstep(.056+t2+.010,.056+t2-.008,e)*smoothstep(.026,.044,e)*smoothstep(.22,.42,u_));}
-    if(uEd[3].x>0.){vec2 A=vec2(XL-.10,cantY(XL-.10)+.045),B=vec2(XL+.06+.30*uEd[3].x,cantY(XL)+.045+.17*uEd[3].x),d=B-A,q=P.xy-A;float t3=sat(dot(q,d)/dot(d,d)),ww=mix(.016+.030*uEd[2].w,.0010,t3);q.y+=.030*sin(t3*3.1416);ink=max(ink,smoothstep(ww+.0030,ww-.0030,length(q-d*t3)+jt)*step(P.x,B.x));}
+    if(uEd[3].x>0.){vec2 A=vec2(XL-.10,cantY(XL-.10)+.045),B=vec2(XL+.06+.30*uEd[3].x,cantY(XL)+.045+.17*uEd[3].x),d=B-A,q=P.xy-A;float t3=sat(dot(q,d)/dot(d,d)),ww=(.014+.026*uEd[2].w)*(1.-t3)*(1.-.35*t3);q.y+=.030*sin(t3*3.1416)*uEd[3].x;ink=max(ink,smoothstep(.0028,-.0028,length(q-d*t3)-ww+jt*.6)*smoothstep(1.,.96,t3));}
     ink=sat(ink);a=mix(a,uEd[2].rgb,ink*.97);}
-  ps*=1.-min(line,1.)*.34;
+  ps*=1.-min(line,1.)*.42;ps*=(1.-.88*ink)*(1.-.30*shad);
   // occlusion
   float yc=creaseY(P.x),k=creaseK(P.x)*(1.-.97*smoothstep(0.,.92,uLid.z))*creaseV(P.x),dc=P.y-yc,ao=1.,fold=S==1?exp(-dc/.030):S==0?exp(min(dc,0.)/.055):0.;
   ao*=1.-min(k*.21*fold,.5);
@@ -931,7 +931,7 @@ void main(){
     {float an=atan(q.y,q.x);vec2 qa=vec2(cos(an),sin(an));float wv=fbm(qa*2.3+4.);ic*=1.-(.52+.34*wv)*smoothstep(.36+.06*wv,.500,r+.012*(fbm(qa*9.)-.5));} // limbal ring, uneven in width and depth
     if(uEd[7].z>0.){float bd=exp(-pow((r-.452-.012*fbm(q.xy*7.))/.026,2.));ic=mix(ic,vec3(.40,.42,.42)*((l1+l2)/PI+vec3(.12)),uEd[7].z*.85*bd);} // the pale ring that comes with age
     if(uEd[6].w>0.){vec2 lp=p.xy-vec2(.004,.016*uMisc.z);float rl=length(lp);vec2 ld=lp/max(rl,1e-4);float fi=.50*vn(ld*13.+rl*3.)+.32*vn(ld*37.+vec2(rl*7.,3.))+.18*vn(ld*96.+vec2(9.,rl*15.)),dt=.5+.5*vn(lp*310.),cv=smoothstep(.185,.250,rl+.05*(fi-.5))*smoothstep(.512,.492,rl)*smoothstep(.26,.50,fi+.34*smoothstep(.22,.42,rl)-.10*dt);
-      vec3 lc=uEd[6].rgb*(.42+1.05*fi)*(.86+.28*dt);lc=mix(lc,lc*vec3(.10,.10,.12),.9*smoothstep(.425,.490,rl+.02*(fi-.5)));ic=mix(ic,lc*((l1+l2)*.95/PI+vec3(.11)),cv*uEd[6].w);} // a printed lens: the pattern lies on the cornea, not in the iris
+      vec3 lc=uEd[6].rgb*(.42+1.05*fi)*(.86+.28*dt);lc=mix(lc,lc*vec3(.10,.10,.12),.9*smoothstep(.425,.490,rl+.02*(fi-.5)));ic=mix(ic,lc*((l1+l2)*.72/PI+vec3(.09)),cv*uEd[6].w);} // a printed lens: the pattern lies on the cornea, not in the iris
     ic=mix(ic,pu,edge);
     al=(HH*(nh.w-.55))*.55*(1.-edge)*smoothstep(4.,12.,uZm.y); // relief, for the focus
     col=mix(ic,col,lim);
