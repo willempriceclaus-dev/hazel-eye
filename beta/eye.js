@@ -636,7 +636,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float mel=m.r,bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,(S==0?.04:.07)+.10*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,(S==0?.26:.40)+.62*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
   vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
-  a=mix(a,pow(a,vec3(1.10))*.93,wf*(1.-mar)); // water fills the roughness, so less light is scattered straight back
+  a=mix(a,pow(a,vec3(1.13))*.90,wf*(1.-mar)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(1.,.16,pun);
   // occlusion
@@ -655,11 +655,11 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   E+=vec3(.34,.27,.24)*K*(.16+(S==0?.16:0.)*smoothstep(1.,.3,I.y))*mar/PI; // light carried through thin wet tissue
   vec3 dif=a*E*ao*cao;
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
-  float oil=mix(m.a,1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.19,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
+  float oil=mix(m.a,1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.35,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
   vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.16+.52*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.34)*f1*(uKey.w/2.6)*win*so*pool;
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
-  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.58,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
+  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.92,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
   o=vec4(enc(sp*(1.-.8*pun)),P.z-uCamF.w);dO=vec4(dif,1.-.96*pun);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
    so the shine runs on as one streak and only stumbles at the edges */
@@ -1084,6 +1084,7 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
     for(int i=0;i<8;i++){vec4 q=uSrc[i];if(q.z<=0.)continue;float e=(p.x-q.x)/q.y;if(abs(e)>3.)continue;float yj=edgeL(p.x)+.056;if(id<1.5||id>3.5||p.x<XM+.10||p.x>XL-.05)continue;float t=(p.y-yj)/.014;h.x+=smoothstep(-1.30,-1.02,p.x)*q.z*exp(-.5*(e*e+t*t))/(6.2832*q.y*.014);}
     for(int i=0;i<8;i++){vec4 q=uDab[i];if(q.w==0.)continue;float e=length(p-q.xy)/q.z;if(e>2.6)continue;float a=q.w*exp(-e*e)/(3.1416*q.z*q.z);h.x=max(h.x+a,a<0.?h.x*.5:0.);} // drops that land, and what the lashes take up
     {float e=length((p-vec2(PL+.004,edgeL(PL)-.02))/vec2(.05,.05));h.x-=min(h.x,uEv.x*exp(-e*e)/(3.1416*.0025));} // the tear duct
+    if(!skin_(id))h.x*=1.-uEv.w; // blinking pumps the lake away through both ducts
     if(skin_(id))h.x=max(h.x-uEv.y,0.);if(h.x>0.&&skin_(id))h.z=1.;float w=0.;for(int k=0;k<4;k++)w+=step(H(c+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0)).z,.02);
     if(h.x<=0.&&uEv.z>0.)h.z=max(h.z-uEv.z*(.35+1.3*vn(p*24.)+1.1*w),0.); // the film dries from its edges, unevenly
     if(p.y<uDm.y+.085)h.x*=1.-.03*smoothstep(.085,.05,p.y-uDm.y);if(p.x>XL-.055)h.x*=.93;if(c.y<3)h.x=0.;}
@@ -1781,7 +1782,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
     if(c.low&&!q)src.push([-.2,.55,.45*h*UL,0]); // the gland never quite stops
     if(q>0){const f=mix(.55,.25,ss(.1,.7,I)),w=[1+.8*sin(S.t*1.3),1+.8*sin(S.t*1.7+2),1+.8*sin(S.t*1.1+4)],s=w[0]+w[1]+w[2],lone=ss(6,1.5,c.t);src.push([-.15,.55,q*(1-f),0]);c.spots.forEach((x,j)=>src.push([x,mix(.06,.16,I),q*f*mix(w[j]/s,j===0?1:0,lone),0]));}
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
-    tearStep(h,src,[min(4.5,max(0,c.pool-7)*.22+(c.pool>5.2?.12:0))*h*UL*(c.hold?.3:1),2.2e-4*h,full?T_.dry/42:0,0],I>.36?4:6,b,[c.spots[0],mix(-9,c.spots[1],ss(.12,.3,I)),mix(-9,c.spots[2],ss(.3,.5,I)),mix(2.6,.5,ss(.35,.95,I))]);if(full)T_.dry=0;T_.all=0;}
+    tearStep(h,src,[.05*h*UL*(c.pool>3.6?1:0),2.2e-4*h,full?T_.dry/42:0,c.pool>3.6?min(3.6,(c.pool-3.4)*.16)*(c.hold?.2:1)*h/c.pool:0],I>.36?4:6,b,[c.spots[0],mix(-9,c.spots[1],ss(.12,.3,I)),mix(-9,c.spots[2],ss(.3,.5,I)),mix(2.6,.5,ss(.35,.95,I))]);if(full)T_.dry=0;T_.all=0;}
   if(n||mv){tearLight();tearSee(self.EYE_MANUAL);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.15,.5,c.I)*ss(10,22,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=cur();}
 const BD={n:0,b:null,v:null,a:new Float32Array(8*160)};
 function beads(to){const c=CR,A=BD.a;let n=0;const put=(x,y,z,V,len,neck,al,s)=>{if(n>=160)return;A.set([x,y,z,Math.cbrt(V*UL*3/(4*PI)),len,neck,al,s],n*8);n++;};
