@@ -514,11 +514,11 @@ vec2 at(vec2 u){return uQ.xy+(u*2.-1.)*uQ.zw;}
 float ridg(float x,float y){return 1.-abs(2.*vn(vec2(x,y))-1.);}
 vec3 below(float a,float r,float op,float h0){float cl=smoothstep(6.5,2.4,uUm);if(cl<=0.||op<=.01)return vec3(0.);
   float w=.9*vn(vec2(a*13.,r*5.+uSeed)),f=.52*ridg(a*118.+w*2.6,r*3.1+uSeed)+.30*ridg(a*263.+w*4.+7.,r*6.7)+.18*ridg(a*610.+w*7.,r*13.);
-  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);float T=mix(.10,.60,smoothstep(.02,.55,op))+n;return vec3(f,cl*(1.-smoothstep(T-.07,T+.07,h0)),cl);}
+  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);float T=mix(.10,.60,smoothstep(.02,.55,op))+n;return vec3(f,cl*(1.-smoothstep(T-.10,T+.09,h0)),cl);}
 float R_(vec2 p){return (length(p)-.2)/.8;}
 // position on the resting iris in micrometres, so cells come out round
 vec2 rest(vec2 p){float r=max(R_(p),0.);return p/max(length(p),1e-4)*(.17+.335*pow(r,.904))*12000.;}
-float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;vec3 lo=below(a,r,k.y,base);h-=.43*k.y*min(h,1.)*(1.-lo.z);h=mix(h,min(h,.06+.20*lo.x),lo.y);}
+float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;vec3 lo=below(a,r,k.y,base);h-=.43*k.y*min(h,1.)*(1.-lo.z);h=mix(h,min(h,.04+.34*lo.x),lo.y);}
   // contraction furrows
   float f=0.;for(int i=0;i<5;i++){float fi=float(i);float rr=.47+.098*fi+.030*sin(a*(1.+mod(fi,3.))+fi*2.+uSeed)+.018*sin(a*5.+fi*4.);
     f+=exp(-pow((r-rr)/.024,2.))*smoothstep(.50,.82,vn(q*2.2+fi*7.+uSeed));}
@@ -542,7 +542,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   vec3 c=textureLod(tC,v,0.).rgb;c*=c;
   float ru=smoothstep(.034,.0,r);c=mix(c,vec3(.030,.014,.007),ru*.95);
   for(int i=0;i<8;i++){vec4 s=uSpot[i];float d=length((p-s.xy)*(1.+.5*vn(p*30.)))/max(s.z,1e-4);c=mix(c,uPig*(.6+.8*vn(p*60.)),s.w*smoothstep(1.,.45,d));}
-  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));vec3 lo=below(a,r,k.y,h0);c*=1.-.44*k.y*(1.-lo.z);c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70*(1.-lo.y));float gd=gold(p,r);vec3 dk=mix(uFib,uCol,gd*.8)*mix(vec3(.17,.145,.12),vec3(.56,.52,.47),smoothstep(.25,.85,lo.x));c=mix(c,dk,lo.y*.88);}
+  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));vec3 lo=below(a,r,k.y,h0);c*=1.-.44*k.y*(1.-lo.z);c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70*(1.-lo.y));float gd=gold(p,r);vec3 dk=mix(uFib,uCol,gd*.8)*mix(vec3(.15,.125,.10),vec3(.86,.80,.72),pow(sat((lo.x-.22)/.62),1.5));dk*=mix(1.,.62,smoothstep(.25,.6,k.y));c=mix(c,dk,lo.y*.90);}
   c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.06,1.03,.94),.22*smoothstep(.35,.7,fbm(q*2.+r*4.+uSeed+9.))); // milky stroma
   // cells, once they are large enough to see
   float vis=smoothstep(4.5,1.6,uUm);vec2 dg=vec2(0);if(vis>0.){float sunk=.30+.70*smoothstep(-.012,.030,textureLod(tH,v,min(log2(.0022/tx),6.)).r-h0);vec2 m=rest(p);float go=gold(p,r),de=.16+.56*go,on=vis*smoothstep(.02,.06,r)*smoothstep(1.02,.94,r);
@@ -836,6 +836,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   #else
   {float fd=clamp(uZm.x*15.,.00002,.016);if((G.x-mix(.034,.020,smoothstep(3.5,6.,uZm.y)))/fd+.12<ignT(gl_FragCoord.xy))discard;}
   #endif
+  c+=(a*1.6+tr*.5)*vec3(1.,.56,.46)*.55*exp(-max(G.x-.028,0.)/.045)*(uKey.w/2.6)*(1.-.8*uEd[3].y); /* pink light thrown back by the skin it stands in */
   c*=mix(1.,mix(.30,1.,smoothstep(.0,.26,nv0)),fine);c=mix(min(c,vec3(.16)),c,max(1.-fine,smoothstep(.12,.42,nv0))); // no glitter along the outline
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_FUZZ=`uniform highp sampler2D tWet;uniform vec4 uDm;in vec3 P,N;in vec2 U;in vec3 W;flat in float K;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
