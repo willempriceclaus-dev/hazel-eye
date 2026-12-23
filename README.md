@@ -25,7 +25,7 @@ At 1x the picture is 46 mm wide; at 1000x it is 46 micrometres.
 | Zoom into | You reach |
 | --- | --- |
 | Skin | furrow net, pores and downy hair, then overlapping horny cells about 32 um across, then a few bacteria under 1 um |
-| Lashes | follicles, then overlapping cuticle scales on a shaft 70 to 120 um thick |
+| Lashes | follicles, then overlapping cuticle scales on a shaft about 60 to 110 um thick |
 | Lid edge | oil gland openings, then the small living cells of the wet margin |
 | White of the eye | vessels, capillaries in single file, moving red cells 7.5 um wide, surface cells, goblet cells |
 | Edge of the cornea | hairpin capillary loops and pale ridges |
