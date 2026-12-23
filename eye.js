@@ -25,6 +25,13 @@ layout(std140) uniform Frame{
   vec4 uRb,uRs; // the picture of the retina: the box it covers, how much of its texture is used
   vec4 uLf;     // the pointer's lamp over the retina: place, height, strength
   vec4 uCb,uBv; // the picture of the blood cells in the white: its box. how far cells are resolved: retina, stream clock, white
+  vec4 uRo;     // the window has been moved: how far the room is turned sideways and tilted (cosine and sine of each)
+  vec4 uEx;     // expression: slant of the upper lid, slant of the lower lid, bags, -
+  vec4 uFx;     // camera flash seen in the pupil, dry patches in the tear film, their place, how squeezed the lids are
+  vec4 uRub;    // a finger on the lid: where, how far it has dragged the skin
+  vec4 uRu2;    // how hard it presses, redness it leaves, where
+  vec4 uLa,uLb; // a loose lash on the eye: place, angle, bend, length, there or not, in water, -
+  vec4 uEd[10]; // what the editor sets, see fx.js
 };
 /* inside a sharp map? 1 well inside, 0 outside */
 float wIn(vec2 q){vec2 a=abs(q);return smoothstep(1.,.965,max(a.x,a.y));}
@@ -61,18 +68,23 @@ float fUpM(float u){return bell(u,1.90,1.70);}float fLoM(float u){return bell(u,
 float fUp(float u){return mix(bell(u,1.22,.76),bell(u,.86,.76),smoothstep(.10,.60,u))+.165*bay(u);}
 float fLoB(float u){return mix(bell(u,1.42,.84),bell(u,1.10,.84),smoothstep(.10,.60,u));}
 float fLo(float u){return fLoB(u)+.150*bay(u);}
-float edgeU(float x){float u=lidu(x);return cantY(x)+fUp(u)*uLid.x*(1.-uLid.z)-(fLoB(u)*.390+.02*bay(u))*uLid.z;}
-float edgeL(float x){float u=lidu(x);return cantY(x)-mix(fLo(u)*uLid.y,fLoB(u)*.386+.02*bay(u),uLid.z);}
+float edgeU(float x){float u=lidu(x);return cantY(x)+fUp(u)*uLid.x*(1.+uEx.x*(1.-2.*u))*(1.-uLid.z)-(fLoB(u)*.390+.02*bay(u))*uLid.z;}
+float edgeL(float x){float u=lidu(x);return cantY(x)-mix(fLo(u)*uLid.y*(1.+uEx.y*(1.-2.*u)),fLoB(u)*.386+.02*bay(u),uLid.z);}
 // where the two lid edges lie on the skin map
 float upB(float x){float u=lidu(x);return cantY(x)-fLoM(u)*.37+(fUp(u)-fUpM(u))*.425;}
 float loB(float x){return cantY(x)-fLo(lidu(x))*.505;}
 // the openings of the tear ducts: each at the top of a small mound
 const float PU=-.965,PL=-.925;float papil(float x,float c){float d=(x-c)/.052;return exp(-d*d);}
-float thick(float x){float u=lidu(x);return TH*(smoothstep(0.,.05,u)*.55+.45*smoothstep(.06,.22,u))*smoothstep(1.,.84,u);}
+// the rim keeps its thickness all the way round both corners and only runs out in the little crease beyond them
+float thick(float x){return TH*(.55*smoothstep(XM-.075,XM+.012,x)+.45*smoothstep(.06,.22,lidu(x)))*mix(1.,.55,smoothstep(XL-.40,XL-.10,x))*smoothstep(XL+.05,XL-.006,x);}
+// where the rim no longer lies on the eyeball but slopes down into the bay of the corner
+float corK(float x){return max(smoothstep(XM+.34,XM+.10,x),smoothstep(XL-.19,XL-.05,x));}
 // from the outer edge of the rim to where the skin proper begins, and how far beyond the edge the first lashes stand
 float LR(float s){return s>0.?.036:.046;}float rimC(float th){return .0015+.0725*smoothstep(0.,.05,th);}
 float globeZ(vec2 p){float r=dot(p,p),z=sqrt(1.-min(r,.80))-max(r-.80,0.)*.9;vec3 c=uGaze.xyz*.445;vec2 q=p-c.xy;float k=.4225-dot(q,q);if(k>0.)z=smx(z,c.z+sqrt(k),.012);return z;}
-float creaseY(float x){float u=sat((x+1.62)/3.2);return cantY(x)+.02+bell(u,.52,.50)*(.68+uLid.w)+.030*(vn(vec2(x*2.3+7.,2.))-.5)+.013*(vn(vec2(x*7.1,5.))-.5)+.006*(vn(vec2(x*19.,8.))-.5);}
+// the floor of the corners: lining that hangs a little over a millimetre below the skin
+float bayZ(vec2 p);
+float creaseY(float x){float u=sat((x+1.62)/3.2);return cantY(x)+.02+bell(u,.52,.50)*(.68+uLid.w+uEx.x*.16*(1.-2.*u))+.030*(vn(vec2(x*2.3+7.,2.))-.5)+.013*(vn(vec2(x*7.1,5.))-.5)+.006*(vn(vec2(x*19.,8.))-.5);}
 // skin that hides in the fold while the eye is open is left out of the unwrapped map
 float gapU(float x){float u=lidu(x);return fUpM(u)*.425+fLoM(u)*.37;}
 float creaseV(float x){return .30+1.25*vn(vec2(x*2.6+3.,11.))*(.7+.6*vn(vec2(x*8.,15.)));}
@@ -80,6 +92,7 @@ float creaseK(float x){return smoothstep(-1.62,-1.05,x)*smoothstep(1.62,1.0,x);}
 /* anterior surface of the draped tissue */
 float faceZ(vec2 p){
   float b=0.;
+  {float dy=p.y-cantY(p.x)+(p.x>0.?.10:.02)*max(abs(p.x+.2)-1.27,0.);b-=(.030*smoothstep(XM+.02,XM-.03,p.x)*smoothstep(XM-.26,XM-.04,p.x)+.034*smoothstep(XL-.03,XL+.03,p.x)*smoothstep(XL+.36,XL+.05,p.x))*exp(-dy*dy/(.0011+.012*max(abs(p.x+.2)-1.27,0.)));} // past each corner the two lids meet in a soft crease that fades out
   b+=.80*smoothstep(-1.20,-2.9,p.x);
   b-=.55*smoothstep(.85,2.9,p.x);
   b+=.62*smoothstep(.66,1.75,p.y)*(1.-.35*smoothstep(.6,2.2,p.x));
@@ -93,6 +106,7 @@ float faceZ(vec2 p){
   g=smx(g,cz,.10);
   return g+b;
 }
+float bayZ(vec2 p){return max(globeZ(p),faceZ(p)-mix(.180,.104,smoothstep(-1.02,-1.38,p.x))*mix(1.,.72,smoothstep(.80,1.05,p.x)));}
 vec3 upperS(vec2 p){ // plate and fold share this height field; the fold rolls softly over the plate
   float z=faceZ(p),yc=creaseY(p.x),e=p.y-yc,k=creaseK(p.x)*creaseV(p.x),o=1.-smoothstep(.0,.92,uLid.z); // as the lid comes down the fold unrolls completely; only a shallow line stays behind
   z-=k*.0085*(1.-o)*exp(-e*e/.0011);
@@ -103,23 +117,28 @@ vec3 upperS(vec2 p){ // plate and fold share this height field; the fold rolls s
 }
 vec3 lowerS(vec2 p){
   float e=cantY(p.x)-bell(sat((p.x+1.9)/3.45),1.7,1.4)*mix(uLid.y,.40,uLid.z)-p.y,z=faceZ(p),k=smoothstep(-1.6,-.9,p.x)*smoothstep(1.7,.9,p.x);
+  z+=k*uEx.z*(.060*exp(-pow((e-.40)/.17,2.))-.040*exp(-pow((e-.66)/.10,2.))); // bags
   z+=k*(.020*exp(-pow((e-.13)/.085,2.))-.020*exp(-pow((e-.34)/.06,2.))+.022*exp(-pow((e-.52)/.13,2.)));
   return vec3(p,z);
 }
 /* strip 0 upper margin+plate, 1 fold, 2 lower margin+cheek. b runs from the globe outward. info=(edge distance, margin param) */
 const float MB=.22;
-vec3 skinP(int s,float x,float b,out vec2 uv,out vec2 info){
+// a finger drags the skin along: everything near it follows, the skin ahead of it bunches up and it sinks in a little
+vec3 rubbed(vec3 r){vec2 q=(r.xy-uRub.xy)*vec2(1.,1.25);float g=exp(-dot(q,q)/.130),l=length(uRub.zw);vec2 d=l>1e-5?uRub.zw/l:vec2(0.);float ah=dot(q,d);
+  r.z+=uRu2.x*(-.055*exp(-dot(q,q)/.050)+.026*exp(-pow((length(q)-.36)/.16,2.)))+l*g*(.42*smoothstep(-.02,.34,ah)*smoothstep(.62,.30,ah)+.085*smoothstep(.0,.30,ah)*sin(ah*62.+3.*vn(r.xy*7.)));r.xy+=uRub.zw*g;return r;}
+vec3 skinP0(int s,float x,float b,out vec2 uv,out vec2 info){
   float u=lidu(x),yn;
   if(s==1){float yc=creaseY(x),t=b*b*.75+b*.25;yn=mix(yc,2.7,t);uv=vec2(x,yn-gapU(x));info=vec2(yn-edgeU(x),1.);return upperS(vec2(x,yn));}
   float ye=s==0?edgeU(x):edgeL(x),sg=s==0?1.:-1.,th=thick(x),base=s==0?upB(x):loB(x),RC=rimC(th);
   if(b<MB){float m=b/MB,w=smoothstep(0.,.05,th),cl=smoothstep(.45,1.,uLid.z);
     /* the rim has the real thickness of the lid. From the eye outward: a tight inner edge that turns in against the eyeball, a narrow, nearly flat margin,
        a rounded outer edge that runs into the skin where the lashes stand. It stands square to the lid plate, so how much of it shows follows from the curve of the lid, the gaze and the camera */
-    float wb=((vn(vec2(x*8.+float(s)*9.,3.))-.5)*.010+(vn(vec2(x*27.,float(s)))-.5)*.0016)*w*(1.-cl);
-    vec2 pa=vec2(x,ye+sg*((s==0?.024:.012)*w*(1.-cl)+wb)),q=vec2(x,ye+sg*RC);vec3 A=s==0?upperS(pa):lowerS(pa),O=s==0?upperS(q):lowerS(q);
+    float ins=smoothstep(XM-.004,XM+.030,x)*smoothstep(XL+.004,XL-.030,x),wb=((vn(vec2(x*8.+float(s)*9.,3.))-.5)*.010+(vn(vec2(x*27.,float(s)))-.5)*.0016)*w*(1.-cl)*ins;
+    vec2 pa=vec2(x,ye+sg*((s==0?.024:.012)*w*(1.-cl)*ins+wb)),q=vec2(x,ye+sg*RC);vec3 A=s==0?upperS(pa):lowerS(pa),O=s==0?upperS(q):lowerS(q);
     vec3 n=normalize(vec3(A.x*.90,A.y*.92*(1.-.94*cl),A.z)),v=normalize(vec3(0.,sg,0.)-n*(sg*n.y)),I=A-n*th;I.z=mix(I.z,globeZ(I.xy)+.0012,w);
-    if(s==2)I+=vec3(0.,.016,-.012)*(1.-smoothstep(0.,.03,th)); // past the corners the lids overlap, so no hairline of background shows between them
-    vec3 C0=I+v*.05*w;C0.z=mix(C0.z,globeZ(C0.xy)-.006,w);vec3 M=A-I;float l=length(M)+1e-5;M/=l;float ri=min(.022,.3*l),ro=min(.036,.42*l);vec3 Q0=I+M*ri,Q1=A-M*ro,c;
+    I+=vec3(0.,-sg*.016,-.012)*max(s==2?1.-smoothstep(0.,.03,th):0.,1.-ins); // past the corners the lids overlap, so no hairline of background shows between them
+    vec3 C0=I+v*.05*w;C0.z=mix(C0.z,globeZ(C0.xy)-.006,w);
+    float kc=corK(x)*w;if(kc>0.){float h=.007,e_=(s==0?edgeU(x+h)-edgeU(x-h):edgeL(x+h)-edgeL(x-h))/(2.*h);vec2 in_=normalize(vec2(sg*e_,-sg)),pi_=A.xy+in_*(x<0.?.040:.030)*(1.-cl);vec3 J=vec3(pi_,mix(bayZ(pi_)+.0015,A.z-.06,cl)),J0=vec3(pi_+in_*.022,0.);J0.z=mix(bayZ(J0.xy)-.020,J.z-.03,cl);I=mix(I,J,kc);C0=mix(C0,J0,kc);}vec3 M=A-I;float l=length(M)+1e-5;M/=l;float ri=min(.022,.3*l),ro=min(mix(.036,.046,corK(x)),.42*l);vec3 Q0=I+M*ri,Q1=A-M*ro,c;
     if(m<.16){float t=m/.16;c=mix(mix(C0,I,t),mix(I,Q0,t),t);}else if(m<.66){float t=(m-.16)/.5;c=mix(Q0,Q1,t)-v*.0035*sin(3.14159*t)*w;}else{float t=(m-.66)/.34;c=mix(mix(Q1,A,t),mix(A,O,t),t);}
     c-=v*.013*papil(x,s==0?PU:PL)*sin(3.14159*sat(m*1.25))*(1.-uLid.z*.5);
     float e=mix(-th,RC,m);uv=vec2(x,base+sg*e);info=vec2(max(e,0.),m);return c;}
@@ -127,6 +146,7 @@ vec3 skinP(int s,float x,float b,out vec2 uv,out vec2 info){
   if(s==0){float yc=creaseY(x);yn=mix(ye+RC,max(yc,ye+RC+.002),t);uv=vec2(x,base+yn-ye);info=vec2(yn-ye,1.);return upperS(vec2(x,yn));}
   t=t*t*.7+t*.3;yn=mix(ye-RC,-2.7,t);uv=vec2(x,base-(ye-yn));info=vec2(ye-yn,1.);return lowerS(vec2(x,yn));
 }
+vec3 skinP(int s,float x,float b,out vec2 uv,out vec2 info){vec3 r=skinP0(s,x,b,uv,info);return uRu2.x+abs(uRub.z)+abs(uRub.w)>1e-5?rubbed(r):r;}
 /* root frame for lashes: the root sits exactly on the lip */
 void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec3 T,out vec3 Ns){
   float th=thick(x),RC=rimC(th),m=clamp((LR(s)+row+th)/(RC+th),0.,1.);int k=s>0.?0:2;vec2 a,b;
@@ -138,7 +158,7 @@ void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec
   B=normalize(cross(N,T));B*=s*sign(B.y+1e-4);
 }
 // the edge of water on skin is never smooth: it catches on every pore and fold
-vec2 wob(vec2 p){return .040*vec2(vn(p*6.3+3.)-.5,vn(p*6.3+41.)-.5)+.020*vec2(vn(p*15.)-.5,vn(p*15.+17.)-.5)+.009*vec2(vn(p*37.+5.)-.5,vn(p*37.+29.)-.5)+.0032*vec2(vn(p*97.)-.5,vn(p*97.+9.)-.5);}
+vec2 wob(vec2 p){return .030*vec2(vn(p*6.3+3.)-.5,vn(p*6.3+41.)-.5)+.0085*vec2(vn(p*15.)-.5,vn(p*15.+17.)-.5)+.0040*vec2(vn(p*37.+5.)-.5,vn(p*37.+29.)-.5)+.0020*vec2(vn(p*97.)-.5,vn(p*97.+9.)-.5);}
 `;
 const LIGHT=`uniform sampler2DShadow tSK,tSC;uniform sampler2D tSKd,tSCd;uniform sampler2D tEnv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -207,7 +227,7 @@ vec3 scleraA(vec2 p){float r=length(p);vec3 a=mix(vec3(.650,.590,.505),vec3(.640
 float scleraO(vec3 w){float eU=edgeU(w.x*1.135)-w.y*1.135,eL=w.y*1.135-edgeL(w.x*1.135);
   return mix(mix(.34,.62,smoothstep(.80,1.02,abs(w.x))),1.,smoothstep(-.02,.30,eU))*mix(mix(.50,.74,smoothstep(.85,1.05,abs(w.x))),1.,smoothstep(-.02,.13,eL))*mix(.84,1.,smoothstep(1.10,.76,w.x))*mix(.84,1.,smoothstep(-1.12,-.80,w.x));}
 /* room / street reflected in wet surfaces: stereographic around +z */
-vec3 env(vec3 d,float lod){vec2 u=d.xy/(1.25+max(d.z,-.55))*.9;return textureLod(tEnv,.5+.5*u,lod).rgb;}
+vec3 env(vec3 d,float lod){{float z=d.z*uRo.x+d.x*uRo.y,x=d.x*uRo.x-d.z*uRo.y,y=d.y*uRo.z+z*uRo.w;z=z*uRo.z-d.y*uRo.w;d=vec3(x*.86691-z*.49847,y,z*.86691+x*.49847);}vec2 u=d.xy/(1.25+max(d.z,-.55))*.9;return textureLod(tEnv,.5+.5*u,lod).rgb;}
 `;
 // vertex shaders shared by both eyes
 const VS_QUAD=`out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`;
@@ -222,7 +242,7 @@ layout(location=0) in vec3 g; // x in 0..1, b, strip
 out vec3 P,N,Tg;out vec2 U;out vec2 I;flat out int S;out float Cn;
 void main(){
   S=int(g.z);Cn=0.;float x=colX(g.x);vec2 u2,i2;
-  float e=.0035,f=S==1?.004:.0025,gy=S!=1&&thick(x)<.004?max(g.y,MB+.03):g.y;vec3 X=vec3(0),Y=vec3(0);vec2 a,b;
+  float e=.0035,f=S==1?.004:.0025,gy=S!=1?mix(max(g.y,MB+.03),g.y,smoothstep(.002,.022,thick(x))):g.y;vec3 X=vec3(0),Y=vec3(0);vec2 a,b;
   for(int i=0,n=uPass==0?5:1;i<n;i++){vec3 q=skinP(S,x+(i==1?e:i==2?-e:0.),i==0?g.y:i==3?min(gy+f,1.):i==4?max(gy-f,0.):gy,a,b);if(i==0){P=q;U=a;I=b;}else if(i==1)X=q;else if(i==2)X-=q;else if(i==3)Y=q;else Y-=q;}
   if(uPass==0){
     if(S==2)Y=-Y;vec3 n=cross(X,Y);float l=length(n);
@@ -239,10 +259,11 @@ float midY(vec2 p){return p.y-cantY(p.x)+.012;}
 vec2 corn(vec2 p){vec2 q=(p-CC0)/vec2(.128,.100);q.y+=.20*q.x-.10*q.x*q.x;q.x+=.10*q.y*q.y;float a=atan(q.y,q.x);return vec2(length(q)*(1.+.055*sin(a*3.+.8)+.035*sin(a*5.+2.)+.02*sin(a*9.)),p.x-plE(midY(p)));}
 float domeC(float r){float k=max(1.-pow(min(r/1.42,1.),1.9),0.);return k*k*(1.75-.75*k);}
 float fl(vec2 p){vec2 c=corn(p);float t=c.y;
-  float z=faceZ(p)-mix(.180,.104,smoothstep(-1.02,-1.38,p.x)),zg=cap(p,1.,.86),k=.085,h=max(k-abs(z-zg),0.)/k;z=max(z,zg)+h*h*h*k/6.;
+  float z=faceZ(p)-mix(.180,.104,smoothstep(-1.02,-1.38,p.x))*mix(1.,.72,smoothstep(.80,1.05,p.x)),zg=cap(p,1.,.86),k=.085,h=max(k-abs(z-zg),0.)/k;z=max(z,zg)+h*h*h*k/6.;
   float d=domeC(c.x);z+=.094*d+.018*d*(vn(p*19.)-.5)+.008*d*(vn(p*41.+3.)-.5);
   float pe=t<0.?exp(-pow(t/.070,2.)):exp(-pow(t/.017,2.));z+=.021*pe*(.8+.4*vn(p*vec2(9.,14.)))-.009*exp(-pow((t+.100)/.030,2.))+.004*exp(-pow((t+.135)/.012,2.))*smoothstep(.2,.7,vn(p*vec2(7.,12.)+3.));
   z=mix(z,zg,smoothstep(1.0,.90,p.x<0.?-p.x+.045:0.)*step(p.x,0.));if(p.x>0.)z=mix(z,zg,smoothstep(1.0,.84,p.x+.02));z-=.03*smoothstep(.84,.76,length(p));
+  if(p.x>.7){float dy=p.y-cantY(p.x),q=p.x+1.7*dy*dy+.012*sin(dy*31.)+.016*(vn(vec2(p.y*9.,3.))-.5);z+=(.0075*exp(-pow((q-.955)/.034,2.))-.0070*exp(-pow((q-1.010)/.026,2.)))*(.75+.5*vn(vec2(p.y*17.,8.)));} // outer corner: the lining gathers in one soft crescent
   z-=.12*smoothstep(.835,.866,dot(normalize(vec3(p,zg)),mat3(uEye)*vec3(0.,0.,1.))); // the cornea slides past in front of the lining of the corner, never behind it
   return z;}
 `;
@@ -257,9 +278,10 @@ void main(){ // front cap of globe with corneal dome, in eye space
   Pe=q*r;P=mat3(uEye)*Pe;gl_Position=proj(P);}`;
 // the line a lash follows: it leaves the skin low, does most of its bending in the first two thirds, then runs out nearly straight
 const SHAFT=`vec3 shaft(vec4 a,vec4 b,vec4 c,vec4 wt,float t,out vec3 D,out vec3 Q,out vec3 R,out vec3 X,out vec3 Ns){vec3 N,B;lashRoot(a.x,a.y,a.z,R,N,B,X,Ns);N=normalize(mix(N,Ns,.45));N=normalize(N-X*dot(N,X));B=normalize(B-N*dot(B,N));
-  float L=a.w,BL=min(.034,.07*L),e=BL/L,cl=a.y>0.?smoothstep(.12,1.,uLid.z):0.,lag=uGaze.w*(a.y>0.?1.:.25),sw=.02*sin(uCam.w*1.3+c.y*6.3)*uZm.w,y0=clamp(b.z+c.w*sin(c.y),-1.4,1.4);
+  float L=a.w*uEd[4].x,BL=min(.034,.07*L),e=BL/L,cl=a.y>0.?smoothstep(.12,1.,uLid.z):0.,lag=uGaze.w*(a.y>0.?1.:.25),sw=.02*sin(uCam.w*1.3+c.y*6.3)*uZm.w,y0=clamp(b.z+c.w*sin(c.y),-1.4,1.4);
+  vec2 rq=(R.xy-uRub.xy-uRub.zw)*vec2(1.,1.1),rb=uRub.zw*exp(-dot(rq,rq)/.30);float pr=uRu2.x*exp(-dot(rq,rq)/.16); // a finger bends the lashes it runs over and presses them flat
   vec3 C=R-(cos(y0)*(cos(b.x)*N+sin(b.x)*B)+sin(y0)*X)*BL;D=N;Q=B;const int n=9;
-  for(int i=0;i<=n;i++){float q=i==n?t:t*(float(i)+.5)/float(n),k=1.-pow(1.-min(q,1.),1.75),ph=b.x-.26*cl+(b.y-b.x-.98*cl)*k+(lag*1.1+sw+wt.z)*q,y=clamp(b.z+(b.w+wt.x)*q*(.55+.45*q)+c.w*sin(q*4.2+c.y),-1.4,1.4);
+  for(int i=0;i<=n;i++){float q=i==n?t:t*(float(i)+.5)/float(n),k=1.-pow(1.-min(q,1.),1.75),ph=b.x-.26*cl+(b.y-b.x-.98*cl+uEd[4].y)*k+(lag*1.1+sw+wt.z+rb.y*4.2-pr*.9)*q,y=clamp(b.z+(b.w+wt.x+rb.x*6.5)*q*(.55+.45*q)+c.w*sin(q*4.2+c.y),-1.4,1.4);
     D=cos(y)*(cos(ph)*N+sin(ph)*B)+sin(y)*X;Q=cos(ph)*B-sin(ph)*N;if(i<n)C+=D*L*t/float(n);}
   return C-Ns*.012*(1.-smoothstep(.0,.8,t/e));}
 `;
@@ -271,20 +293,25 @@ layout(location=4) in vec4 wt; // wet: pull sideways, how wet, droop
 flat out float Wt;
 out vec3 P,T;out vec3 W,Nt;out vec2 U;flat out vec3 K;out vec3 G; // sides of a tube are numbered from 2 up, the two edges of a flat ribbon -1 and 1
 void main(){
-  float t=g.x*mix(1.,g.x,.45),L=a.w,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*(.84-.07*smoothstep(.02,.34,t))*mix(mix(.62,1.,smoothstep(.02,.16,t)),1.,smoothstep(4.,9.,uZm.y))*(uPass==0||uPass==3?1.:.45+.55*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
+  float t=g.x*mix(1.,g.x,.45),L=a.w*uEd[4].x,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*uEd[4].z*(1.+uEd[3].y*(.30+.35*t))*(.84-.07*smoothstep(.02,.34,t))*mix(mix(.62,1.,smoothstep(.02,.16,t)),1.,smoothstep(4.,9.,uZm.y))*(uPass==0||uPass==3?1.:.45+.55*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
   G=vec3(t*L+.034-min(.034,.07*L),r,0.);r+=uPass==0?max(.00016-r*.03,.45*uZm.x):0.;
   vec3 V=normalize(uPass==0?uCam.xyz-C:uPass==1?uKey.xyz:uPass==2?uCur.xyz-C:mat3(uEye)*vec3(0.,0.,1.1)-C);
   W=normalize(cross(D,V));P=C+W*r*g.y;T=D;Nt=V;
   if(g.y>1.5){float th=(g.y-2.)*6.2831853;Q=normalize(Q-D*dot(Q,D));vec3 Z=cross(D,Q);Nt=cos(th)*Q+sin(th)*Z;P=C+Nt*r;G.z=th;} // the seam runs along the hidden, hollow side
   U=vec2(t,g.y);K=vec3(c.z,c.y,a.y);
-  gl_Position=proj(P);}`;
+  gl_Position=fract(c.y*7.77)>uEd[4].w?vec4(9.,9.,9.,1.):proj(P);}`;
+/* a lash that has come out and lies on the eye: it follows the curve of the eyeball, or of the lid once tears have carried it over the edge */
+const VS_LOOSE=VS_PASS+`layout(location=0) in vec2 g;flat out float Wt;out vec3 P,T;out vec3 W,Nt;out vec2 U;flat out vec3 K;out vec3 G;
+vec3 mid(float t){float s=(t-.5)*uLa.w,L2=uLa.w*uLa.w,k=uLb.x;vec2 q=uLa.xy+rot(uLa.z)*vec2(s,k*(s*s-L2/12.)+k*s*s*s*.9);float e=edgeL(q.x),o=smoothstep(e+.050,e+.004,q.y),z=mix(bayZ(q),lowerS(q).z,o);return vec3(q,z+.0045+.016*smoothstep(.65,1.,t)*(1.-o)*(1.-uLb.z)+.02*o*(1.-o));}
+void main(){float t=g.x;vec3 C=mid(t),D=normalize(mid(t+.012)-mid(t-.012)),Q=normalize(vec3(C.xy,max(C.z,.2)));Q=normalize(Q-D*dot(Q,D));vec3 Z=cross(D,Q);float th=(g.y-2.)*6.2831853,r=.0036*uEd[4].z*(.5+.5*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.6)+(uPass==0?max(.00016,.42*uZm.x):0.);
+  Nt=cos(th)*Q+sin(th)*Z;P=C+Nt*r;T=D;W=Z;U=vec2(t,g.y);K=vec3(.35,1.7,1.);G=vec3(t*uLa.w+.12,r,th);Wt=.55;gl_Position=proj(P);}`;
 // the mouth of the follicle every lash comes out through: the skin rises a little toward the hair, rounds over in a soft lip and turns down into a narrow, dark canal.
 // Its foot lies exactly on the skin, so the skin's own map runs on over it without a break
 const VS_SLEEVE=VS_PASS+SHAFT+`layout(location=0) in vec2 g;layout(location=1) in vec4 a;layout(location=2) in vec4 b;layout(location=3) in vec4 c;layout(location=4) in vec4 wt;
 out vec3 P,N,Tg;out vec2 U;out vec2 I;flat out int S;out float Cn;
 // distance from the axis and height over the skin, both in hair radii
 vec2 lipP(float u,float H){return u<.52?vec2(mix(3.3,1.46,u/.52),H*pow(smoothstep(0.,1.,u/.52),1.6)):u<.76?vec2(1.30+.16*cos((u-.52)/.24*2.6),H+.15*sin((u-.52)/.24*2.6)):vec2(mix(1.163,1.07,(u-.76)/.24),H+.077-(u-.76)/.24*2.6);}
-void main(){float th=(g.y-2.)*6.2831853,L=a.w,s1=a.y>0.?1.:-1.;S=a.y>0.?0:2;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,min(.034/L,.07),D,Q,R,X,Ns);float rh=c.x*.86;
+void main(){float th=(g.y-2.)*6.2831853,L=a.w*uEd[4].x,s1=a.y>0.?1.:-1.;S=a.y>0.?0:2;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,min(.034/L,.07),D,Q,R,X,Ns);float rh=c.x*uEd[4].z*.86;
   // the skin around the root, bent as it really is
   float x=a.x,tk=thick(x),RC=rimC(tk),q=LR(a.y)+a.z-RC,tt=S==0?q/max(creaseY(x)-edgeU(x)-RC,.002):q/(2.7+edgeL(x)-RC);if(S==2)tt=(-.3+sqrt(.09+2.8*max(tt,0.)))/1.4;
   float bb=q<0.?clamp((LR(a.y)+a.z+tk)/(RC+tk),0.,1.)*MB:MB+(1.-MB)*sat(tt),db=q<0.?.011:.010;vec2 u0,u1,u2,i0,i1,i2;skinP(S,x,bb,u0,i0);vec3 P1=skinP(S,x,bb+db,u1,i1)-R,P2=skinP(S,x,bb-db,u2,i2)-R,tb=normalize(P1-P2);tb=normalize(tb-Ns*dot(tb,Ns));vec3 tx=normalize(cross(tb,Ns));if(tx.x<0.)tx=-tx;
@@ -295,7 +322,7 @@ void main(){float th=(g.y-2.)*6.2831853,L=a.w,s1=a.y>0.?1.:-1.;S=a.y>0.?0:2;vec3
   vec3 f=dir*p0.x*rh;f-=D*dot(f,Ns)/dn;float al=dot(O+f-R,tb),ax=dot(O+f-R,tx),zz=h1*al*(al-a2)/(a1*(a1-a2))+h2*al*(al-a1)/(a2*(a2-a1)); // on the bent skin
   P=R+tb*al+tx*ax+Ns*(zz+.00002)+mix(Ns,D,smoothstep(.1,.5,u))*p0.y*rh;
   vec2 t2=normalize(pA-pB);vec3 rd=normalize(f-Ns*dot(f,Ns));vec3 ns=normalize(Ns-tb*(h1*(2.*al-a2)/(a1*(a1-a2))+h2*(2.*al-a1)/(a2*(a2-a1))));N=normalize(ns*(-t2.x)+rd*t2.y);N=normalize(mix(ns,N,smoothstep(.0,.18,u)));
-  Cn=max(smoothstep(.70,.86,u),.001);Tg=normalize(X);float k=al/(a1-a2);U=vec2(x+ax,u0.y+(u1.y-u2.y)*k);I=mix(i0+(i1-i2)*k,vec2(i0.x,1.),smoothstep(.2,.5,u));gl_Position=proj(P);}`;
+  Cn=max(smoothstep(.70,.86,u),.001);Tg=normalize(X);float k=al/(a1-a2);U=vec2(x+ax,u0.y+(u1.y-u2.y)*k);I=mix(i0+(i1-i2)*k,vec2(i0.x,1.),smoothstep(.2,.5,u));gl_Position=fract(c.y*7.77)>uEd[4].w?vec4(9.,9.,9.,1.):proj(P);}`;
 // downy hair that grows out of the skin itself
 const VS_FUZZ=VS_PASS+`layout(location=0) in vec2 g;layout(location=1) in vec4 a; // x, b, strip, length
 layout(location=2) in vec4 b; // angle, lift, phase, tone
@@ -314,6 +341,8 @@ const VS_MSKIN=`uniform mat4 uMV;
 vec4 fish(vec4 v){float l=length(v.xyz),z=max(-v.z/l,-.80);return vec4(v.xy/l/(1.+z)/1.8,l*.6-1.,1.);}
 layout(location=0) in vec3 g;out vec3 P,N;flat out int S;void main(){S=int(g.z);float x=colX(g.x);vec2 a,b;vec3 X,Y;for(int j=0,m=S+4;j<min(m,3);j++){vec3 q=skinP(S,x+(j==1?.006:0.),j==2?min(g.y+.006,1.):g.y,a,b);if(j==0)P=q;else if(j==1)X=q-P;else Y=q-P;}if(S==2)Y=-Y;N=normalize(cross(X,Y)+1e-9);P.z-=.55*smoothstep(-1.15,-2.,P.x)+.10*smoothstep(.55,.9,P.y);gl_Position=fish(uMV*vec4(P,1.));}`;
 const FS_MSKIN=`in vec3 P,N;flat in int S;layout(location=0) out vec4 o;void main(){vec3 n=normalize(N);float k=sat(dot(n,uKey.xyz)*.8+.2);o=vec4((vec3(.52,.33,.26)*(uKeyC.rgb*uKey.w*k*.30+.05)+vec3(.02,.008,.005))*.55,1.);}`;
+// whoever sits in front of the screen, as a faint picture in the wet front of the eye. Seen by the webcam, so left and right are turned back
+const FS_MCAM=`in vec2 v;out vec4 o;uniform sampler2D tS;uniform vec4 uK;void main(){vec2 m=(v*2.-1.)*1.8;float d=dot(m,m),z=(1.-d)/(1.+d);if(z<.2)discard;vec2 q=vec2(-m.x,m.y)*2./(1.+d)/z,u=(q-vec2(0.,uK.w))/uK.xy;u=-u;float e=smoothstep(1.02,.55,max(abs(u.x),abs(u.y)));if(e<=0.)discard;vec3 c=textureLod(tS,vec2(.5+.5*u.x,.5+.5*u.y),0.).rgb;c*=c;o=vec4(c*uK.z*e,0.);}`;
 const FS_MLASH=`in vec3 P,T;in vec3 W;in vec2 U;flat in vec3 K;layout(location=0) out vec4 o;void main(){o=vec4(vec3(.018,.011,.008)*(1.+U.x),1.);}`;
 
 // ---------- lens and film ----------
@@ -567,14 +596,14 @@ vec2 lp(vec2 c,float s){vec2 h=h22(c+s)-.5;return vec2(c.x+c.y*.5,c.y*.8660254)+
 // x: how deep in a furrow, y: how close to one (both 0..1, no kinks where lines meet)
 vec2 net(vec2 z,float s,float w,float miss){vec2 i=floor(vec2(z.x-z.y*.57735,z.y*1.1547));float f=1.,D=1.;
   for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 c=i+vec2(x,y),A=lp(c,s);for(int k=0;k<3;k++){vec2 h=h22(c*1.7+s*3.+float(k)*17.31);if(h.x<miss)continue;
-    vec2 B=lp(c+(k==0?vec2(1,0):k==1?vec2(0,1):vec2(-1,1)),s);float d=seg(z,A,B);if(d>.55)continue;float k_=.35+.65*(h.x-miss)/(1.-miss),a=max(1.-pow(d/(w*(.85+1.35*h.y)),2.),0.),b=max(1.-d*d/.30,0.);f*=1.-k_*a*a*a;D*=1.-.8*k_*b*b*b;}}
+    vec2 B=lp(c+(k==0?vec2(1,0):k==1?vec2(0,1):vec2(-1,1)),s);float d=seg(z,A,B);if(d>.55)continue;float k_=.35+.65*(h.x-miss)/(1.-miss),a=max(1.-pow(d/(w*(.85+1.35*h.y)),2.),0.),b=max(1.-d*d/.30,0.);f*=1.-k_*a*a*(1.6*a-.6*a*a*a);D*=1.-.8*k_*b*b*b;}}
   return vec2(1.-f,1.-D);}
-vec2 along(vec2 p){vec2 z=vec2(p.x,slit(p).y*.9);return z+.022*vec2(vn(p*9.)-.5,vn(p*9.+31.)-.5)+.0085*vec2(vn(p*31.+3.)-.5,vn(p*31.+57.)-.5)+.0034*vec2(vn(p*83.+3.)-.5,vn(p*83.+57.)-.5)+.0013*vec2(vn(p*247.+3.)-.5,vn(p*247.+57.)-.5)+.00045*vec2(vn(p*760.+3.)-.5,vn(p*760.+57.)-.5)+.00014*vec2(vn(p*2300.+3.)-.5,vn(p*2300.+57.)-.5);}
+vec2 along(vec2 p){vec2 z=vec2(p.x,slit(p).y*.9);return z+.022*vec2(vn(p*9.)-.5,vn(p*9.+31.)-.5)+.0048*vec2(vn(p*31.+3.)-.5,vn(p*31.+57.)-.5)+.0016*vec2(vn(p*83.+3.)-.5,vn(p*83.+57.)-.5)+.0013*vec2(vn(p*247.+3.)-.5,vn(p*247.+57.)-.5)+.00045*vec2(vn(p*760.+3.)-.5,vn(p*760.+57.)-.5)+.00014*vec2(vn(p*2300.+3.)-.5,vn(p*2300.+57.)-.5);}
 // horny cells: flat, five or six sided, stacked like shingles; a few edges curl up. returns height (um), distance to the edge, tone, curl
 vec4 corneo(vec2 q){vec2 i=floor(q),f=q-i;float p1=-1.,p2=-1.,h1=0.,h2=0.,e1=0.,t1=0.,l1=0.;
   for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=vec2(x,y),id=uCl.xy+i+g,h=h22(id+.5),d=f-g-.5-.50*(h-.5);float l=length(d);if(l>1.15)continue;
     float a=atan(d.y,d.x),k=h21(id+91.),n6=5.+floor(k*2.99),hx=.90/cos(mod(a+h.x*6.3,6.28318/n6)-3.14159/n6),r=(.70+.20*k)*mix(1.,hx,.75)*(1.+.045*sin(a*3.+h.y*6.3)+.020*sin(a*11.+k*20.)+.012*sin(a*23.+k*50.)),e=r-l;if(e<=0.)continue;
-    float pr=h21(id+7.),li=pow(h21(id+53.),6.);vec2 tl=h22(id+23.)-.5;
+    float pr=h21(id+7.),li=pow(h21(id+53.),9.);vec2 tl=h22(id+23.)-.5;
     float z=pr*1.0+dot(d,tl)*1.9+(.24+.4*h.y)*exp(-e*13.)+li*4.2*smoothstep(.30,.0,e)*sat(.25+dot(d/l,normalize(tl+1e-4)));
     if(pr>p1){p2=p1;h2=h1;p1=pr;h1=z;e1=e;t1=k;l1=li;}else if(pr>p2){p2=pr;h2=z;}}
   return vec4(mix(h2,h1,smoothstep(0.,max(.014,uTx*CF*2.8),e1)),e1,t1,l1*smoothstep(.30,.02,e1));}
@@ -582,9 +611,10 @@ vec2 poly(vec2 p,float s){vec2 i=floor(p),f=p-i;float A=9.,B=9.,t=0.;for(int y=-
 float rid(vec2 p){return 1.-abs(2.*vn(p)-1.);}
 void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx*12000.;vec3 mg=margin(p);float mar=mg.z*smoothstep(.80,.48,mg.y),dry=1.-mar;
   float f=smooth3(tF,u),c=smooth3(tC,u),h=0.;vec2 z=along(p);
+  float cl=smoothstep(3.2,.7,um); // close up, the strokes drawn for the whole face give way to the net of furrows and the cells themselves
   float s1=mix(43.,57.,L),s2=mix(130.,158.,L);vec2 n1=net(z*s1,3.,mix(.145,.115,L),.20),n2=net(z*s2+7.,11.,.17,.16);
-  float am=.45+1.1*vn(p*2.7+8.),cut=max(max(n1.x*mix(.180,.130,L)*am,n2.x*mix(.082,.068,L)*(.6+.8*vn(p*13.))),f*mix(.70,.80,L));
-  h=-cut-mix(.056,.038,L)*n1.y-mix(.023,.018,L)*n2.y; // plateaus are gently domed
+  float am=.45+1.1*vn(p*2.7+8.),cut=max(max(n1.x*mix(.180,.130,L)*am,n2.x*mix(.082,.068,L)*(.6+.8*vn(p*13.))),f*mix(.70,.80,L)*(1.-.62*cl));
+  h=-cut*(1.-.30*cl)-(mix(.056,.038,L)*n1.y+mix(.023,.018,L)*n2.y)*(1.-.35*cl); // plateaus are gently domed
   h=h*dry-c;h+=(.060*(fbm(p*vec2(61.,83.))-.5)+.030*(vn(p*240.)-.5))*dry+.42*(fbm(p*8.)-.5);
   float vis=smoothstep(7.,2.6,um);vec4 k=vec4(0);float ba=0.;
   if(um<16.&&dry>.01){vec2 n3=net(z*s2*2.45+3.,29.,.17,.25);h-=(n3.x*.020+n3.y*.006)*dry*smoothstep(16.,6.,um);}
@@ -594,7 +624,7 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
     if(f2>0.){w+=f2*(.090*rid(q*62.)*vn(q*17.)+.040*vn(q*171.));
       // a few cocci live in the furrows, just under a micrometre each
       float col=smoothstep(.80,.90,vn(p*300.+5.)*.8+.2*vn(p*2600.))*smoothstep(.02,.08,cut);if(col>0.){vec2 b=(uCl.zw+d*CF)*36.,bi=floor(b);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=bi+vec2(x,y),j=h22(g+3.);if(h21(g+8.)>col*.72)continue;float r2=dot(b-g-.2-.6*j,b-g-.2-.6*j)*4.2;if(r2<1.){float hb=sqrt(1.-r2)*.42;ba=max(ba,hb*2.4);w+=hb;}}}}
-    h+=w*UM*vis*dry;}
+    h+=w*UM*vis*dry*(1.+.30*cl);}
   // the wet edge: smooth living cells, and the mouths of the oil glands
   if(mar>.01){vec2 q=p*vec2(60.,75.);h+=mar*(.22*(vn(q)-.5)+.05*(vn(p*vec2(230.,260.))-.5)+1.1*(vn(p*vec2(7.,5.))-.5)*.25+.05*(vn(p*vec2(34.,210.))-.5));
     float gx=p.x*12.5+.45*vn(vec2(p.x*5.,1.)),id=floor(gx);vec2 g=vec2((fract(gx)-.5-.16*(h11(id+5.)-.5))/12.5,(mg.y-.46-.045*(h11(id+3.)-.5)-.04*(vn(vec2(p.x*2.7,4.))-.5))*.186);float r=length(g*vec2(1.,1.+.3*h11(id)))/(.0040+.0016*h11(id+7.));
@@ -654,7 +684,9 @@ void main(){ // I: at the rim of a sliver of a triangle the card reads this from
 float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 Ng=normalize(N),T=normalize(Tg-Ng*dot(Ng,Tg)),B=cross(Ng,T),V=normalize(uCam.xyz-P);
   float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=has>0.&&I.y<1.?.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5):0.,rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.96:.80,S==0?.34:.30,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
-  vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet);
+  vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet)*(1.+uEd[0].z*1.25+uFx.w*.35);float line=0.;
+  {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<6;i++){float f=float(i),a0=-.98+.38*f+.12*(h11(f+3.)-.5),d=(an-a0)*rr,w=.0068+.0075*h11(f+9.),l0=.24+.05*h11(f+1.),l1=.42+.55*h11(f+5.)*am,m=smoothstep(l0,l0+.08,rr)*smoothstep(l1,l1-.20,rr)*am*(.45+.55*h11(f+2.));float g=exp(-d*d/(w*w));sl+=vec2(-c.y,c.x)/rr*(d/w)*g*m*1.9*-1.;line+=g*m;}} // lines that fan out from the outer corner
+   if(am>.01&&S==2){float e0=cantY(P.x)-bell(sat((P.x+1.9)/3.45),1.7,1.4)*.45-P.y;for(int i=0;i<4;i++){float f=float(i),y0=.105+.085*f+.020*(vn(vec2(P.x*2.3+f*7.,f))-.5)*2.+.02*P.x*(f-1.),d=e0-y0+.004*(vn(vec2(P.x*21.,f))-.5),w=.0060+.0035*f,m=am*smoothstep(-1.25,-.85,P.x+.10*f)*smoothstep(.95,.35,P.x-.06*f)*(.35+.65*vn(vec2(P.x*3.1+f*5.,9.)));float g=exp(-d*d/(w*w));sl.y+=(d/w)*g*m*1.35;line+=g*m*.8;}}} // and under the lower lid
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.40)/.075);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
   float wf=0.,wh=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.&&textureLod(tOn,wu,0.).g>.5){vec2 wj=wob(P.xy);vec4 w4=soft9(wu+wj/uDm.zw);wh=smoothstep(.0006,.0030,w4.x);float f=max(w4.z*mix(1.,smoothstep(.22,.62,.62*vn(P.xy*vec2(12.,4.5)+7.)+.38*vn(P.xy*vec2(41.,23.))),1.-mar),w4.y);wf=smoothstep(.04,.80,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
@@ -663,15 +695,29 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // chromophores
   float rt=S==1||I.x>.16?0.:max(m.r-.34,0.),mel=m.r-rt*.95,hole=Cn>0.?0.:smoothstep(.34,.56,rt)*smoothstep(4.,9.,uZm.y);if(Cn>0.)rt=min(rt,.10);float bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,.030+.05*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,.36+.26*smoothstep(.55,.12,I.y)+.55*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
-  vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
+  if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*.74*(1.05*exp(-dot(rq,rq)/.18)+.40*exp(-dot(rq,rq)/.60))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
+  float dkn=uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.))+max(uEd[0].x,0.)*.9*max(mel-.15,0.);mel=max(mel+min(dkn,0.),.012);dkn=max(dkn,0.);bl*=uEd[0].y*(1.-.30*min(dkn,1.));float age=uEd[0].z;
+  if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*.24*smoothstep(.15,.05,length(q-ic-.25-.5*h22(ic+3.))+.05*(vn(U*47.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
+  vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12)-dkn*vec3(1.02,1.50,1.86));
   float cpv=0.,mjv=0.;if(mar>0.){float cp=twig(vec2(U.x*21.,I.y*1.9+3.),.030)*smoothstep(.25,.7,vn(vec2(U.x*8.,4.)))+.6*twig(vec2(U.x*47.+9.,I.y*3.1+8.),.055)*smoothstep(.35,.7,vn(vec2(U.x*13.,9.))),mj=exp(-pow((I.y-.27-.06*(vn(vec2(U.x*14.,1.))-.5))/.055,2.));cpv=cp;mjv=mj;a*=mix(vec3(1.),S==0?vec3(.955,.940,.955):vec3(.985,.950,.835),mar);} // living rim: fine vessels across it, a pinker line where skin turns into mucosa
   // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
   float ps=1.;if(rm>0.){ps=(1.-(S==0?.26*smoothstep(.25,-.75,Nd.y)+.34*smoothstep(.85,.12,I.y):.10*smoothstep(.6,.1,I.y))*rm)*(1.-.40*rm*exp(-I.y/.085))*(1.-mar*(.24*cpv+.12*mjv))*(1.-rm*.16*(fbm(U*vec2(74.,131.))-.45));}
   ps*=1.-min(1.5*rt,.68)*mix(.42,1.,smoothstep(3.,8.,uZm.y));ps*=1.-.95*hole; // shade in the mouth of each follicle
   ps*=1.-mix(.45,.90,smoothstep(3.,8.,uZm.y))*Cn;
+  float gap=edgeU(P.x)-edgeL(P.x); // how far apart the lids stand here
+  if(S!=1){float ox=abs(P.x+.2)-1.262,cx=smoothstep(-.022,.004,ox)*(P.x>0.?smoothstep(.30,.0,ox)*(.62+.38*smoothstep(.3,.7,vn(P.xy*vec2(23.,5.)))):.62*(1.-.55*uLid.z)*smoothstep(.14,.0,ox));if(cx>0.){float cy=P.y-cantY(P.x)+(P.x>0.?.10:.02)*max(ox,0.),w=.0050+.018*max(ox,0.),q=abs(cy)/w;ps*=1.-cx*(.50*exp(-q*q)+.26*exp(-abs(cy)/.030));}} // beyond each corner the lids lie against each other: a fine dark crease that opens out and fades
   a=mix(a,pow(a,vec3(1.05))*.965,wf*(1.-mar)*(1.-.62*wh)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(vec3(1.),vec3(.42,.20,.17),pun);
+  // make-up
+  float ink=0.,shad=0.;
+  if(uEd[1].w>0.&&S!=2){float h=S==0?I.x/max(creaseY(P.x)-edgeU(P.x),.06):1.+(P.y-creaseY(P.x))/.27;shad=uEd[1].w*smoothstep(.03,.075,I.x)*smoothstep(1.62,.62,h+.10*(fbm(U*7.)-.5))*smoothstep(-1.42,-1.08,P.x)*smoothstep(1.42,1.02,P.x)*(.90+.20*(vn(U*900.)-.5));}
+  if(uEd[2].w>0.||uEd[3].w>0.){float u_=lidu(P.x),jt=.0035*(vn(vec2(U.x*57.,1.))-.5)+.0022*(vn(U*210.)-.5),t=uEd[2].w*(.030+.085*smoothstep(.05,.92,u_)),e=I.x+jt;if(S==0&&uEd[2].w>0.)ink=smoothstep(.040+t+.0035,.040+t-.0035,e)*smoothstep(.012,.026,e)*smoothstep(.06,.17,u_)*smoothstep(XL+.004,XL-.030,P.x);
+    if(S==2&&uEd[3].w>0.){float t2=.034*uEd[3].w;ink=max(ink,.92*uEd[3].w*smoothstep(.056+t2+.010,.056+t2-.008,e)*smoothstep(.026,.044,e)*smoothstep(.22,.42,u_)*smoothstep(XL-.010,XL-.060,P.x));}
+    if(uEd[3].x>0.){vec2 A=vec2(XL-.10,cantY(XL-.10)+.045),B=vec2(XL+.08+.38*uEd[3].x,cantY(XL)+.050+.22*uEd[3].x),d=B-A,q=P.xy-A;float t3=sat(dot(q,d)/dot(d,d)),ww=(.015+.027*uEd[2].w)*pow(1.-t3,.72);q.y+=.030*sin(t3*3.1416)*uEd[3].x;ink=max(ink,smoothstep(.0028,-.0028,length(q-d*t3)-ww+jt*.6)*smoothstep(1.,.96,t3));}
+    ink=sat(ink);}
+  float cov=max(1.-pow(1.-min(shad,.985),1.7),ink*.985); // pigment lies on top: what it covers never gets to see the light that wanders about under the skin
+  ps*=1.-min(line,1.)*.42;ps*=(1.-cov)*(1.-.85*cov*cov);
   // occlusion
   float yc=creaseY(P.x),k=creaseK(P.x)*(1.-.97*smoothstep(0.,.92,uLid.z))*creaseV(P.x),dc=P.y-yc,ao=1.,fold=S==1?exp(-dc/.030):S==0?exp(min(dc,0.)/.055):0.;
   ao*=1.-min(k*.21*fold,.5);
@@ -689,16 +735,18 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
   vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
+  vec3 lay=cov>0.?mix(uEd[1].rgb*(.92+.22*(fbm(U*31.)-.5)),uEd[2].rgb,ink)*E*ao*cao*cov:vec3(0.);
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
-  float oil=mix(m.a,1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
+  float oil=mix(m.a*(1.-.65*max(shad,ink)),1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.35,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
   vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.16+.52*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.34)*f1*(uKey.w/2.6)*win*so*pool;
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
+  if(uEd[3].z>0.&&shad>.01){vec2 gq=U*(uZm.y>2.5?1500.:700.),gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*30.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
-  if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(vec3(1.),vec3(1.,.95,.89),rm);}
-  if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.36,.80,.55*vn(vec2(U.x*13.,7.+float(S)*3.))+.45*vn(vec2(U.x*57.,float(S))));sp+=wl*(S==0?.26:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
+  if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(1.,mix(.05,1.,smoothstep(.06,.70,gap))*mix(1.,.30+.70*smoothstep(.35,.62,.6*vn(vec2(U.x*8.,3.+float(S)))+.4*vn(vec2(U.x*33.,9.))),S==2?1.:.5),rm)*mix(vec3(1.),vec3(1.,.95,.89),rm);}
+  if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.34,.86,.72*vn(vec2(U.x*9.,7.+float(S)*3.))+.28*vn(vec2(U.x*31.,float(S))));sp+=wl*smoothstep(.14,.75,gap)*(S==0?.13:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
   sp=mix(min(sp,vec3(.85)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.66,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
-  o=vec4(enc(sp*(1.-.8*pun)*(1.-.97*max(Cn,hole))),P.z-uCamF.w);dO=vec4(dif,ps*(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));o=min(max(o,-99.),99.);dO=min(max(dO,0.),40.);}`;
+  sp+=lay;o=vec4(enc(sp*(1.-.8*pun)*(1.-.97*max(Cn,hole))),P.z-uCamF.w);dO=vec4(dif,ps*(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));o=min(max(o,-99.),99.);dO=min(max(dO,0.),40.);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
    so the shine runs on as one streak and only stumbles at the edges */
 const FS_LASH=`flat in float Wt;in vec3 P,T;in vec3 Nt;in vec2 U;flat in vec3 K;in vec3 G;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
@@ -713,7 +761,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
     float gr=vn(vec2(q.x*.35,q.y*13.+c.y*40.))-.5,g2=f2>0.?vn(vec2(q.x*1.7,q.y*47.+c.y*90.))-.5:0.,pit=f2>0.?vn(q*vec2(9.,33.))-.5:0.;
     N=normalize(N+t*fine*(-.040+.055*(c.w)+.34*edge)+W*fine*(.030*(tone-.5)+.10*gr+f2*.07*g2)+f2*.035*pit*t);}
   fine*=1.-.55*Wt;edge*=1.-.6*Wt;float tip=smoothstep(.45,1.,U.x),nv0=max(dot(N0,V),0.);
-  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.14*(tone-.5)-.30*lip+.42*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);
+  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.14*(tone-.5)-.30*lip+.42*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);a=mix(a,uEd[5].rgb*(.55+.9*K.x)*(1.+.8*tip),uEd[5].w);a=mix(a,vec3(.0035,.0033,.0036),uEd[3].y*.92);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);tr=mix(tr,uEd[5].rgb*(1.+1.5*tip),uEd[5].w)*(1.-.94*uEd[3].y);
   vec3 L=uKey.xyz;float sh=shadowKs(P+L*.016),sc=shadowCh(P+normalize(uCur.xyz-P)*.016,N0*.2);vec3 k=uKeyC.rgb*uKey.w*sh,c=(a*.5+tr*.10)*vec3(.075,.075,.078)*2.;
   float tv=dot(t,V),cv=sqrt(max(1.-tv*tv,0.)),tl=dot(t,L),cL=sqrt(max(1.-tl*tl,0.));
   vec3 tb=normalize(t+(N-N0)*.9*fine);float bv=dot(tb,V),bc=sqrt(max(1.-bv*bv,0.)),bl=dot(tb,L),bs=sqrt(max(1.-bl*bl,0.));
@@ -773,8 +821,8 @@ float walk(vec2 q,float ly,float fl,vec2 inv,vec2 l,float D){float h0=textureLod
 /* the flesh of the corner. caruncle: grape-like oil glands under moist skin; plica and bay: smooth, thin, finely creased. x height, y yellow glands, z small vessels */
 vec3 flesh(vec2 p,float um){vec2 c=corn(p);float cw=smoothstep(1.22,.70,c.x),h=0.,yl=0.;
   if(cw>0.){vec2 q=p*43.+.9*vec2(vn(p*23.)-.5,vn(p*23.+7.)-.5);vec2 i=floor(q),f=q-i;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),j=h22(i+g+6.),d=g+.15+.7*j-f;float k=pow(max(1.-dot(d,d)*(.72+.6*j.x),0.),3.);h+=k*(.35+.9*j.y);yl=max(yl,k*step(.50,h21(i+g+2.))*(.5+.5*j.x));}
-    vec2 q2=p*112.+3.;i=floor(q2);f=q2-i;float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),d=g+.15+.7*h22(i+g+16.)-f;s=max(s,max(1.-dot(d,d)*1.7,0.));}h=(h*.0034+s*s*.0007)*cw;yl*=cw;}
-  float t=c.y;h+=(1.-cw)*(.0022*vn(vec2(t*62.,p.y*13.))+.0011*vn(vec2(t*140.+4.,p.y*31.)));
+    vec2 q2=p*112.+3.;i=floor(q2);f=q2-i;float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),d=g+.15+.7*h22(i+g+16.)-f;s=max(s,max(1.-dot(d,d)*1.7,0.));}h=(h*.0052+s*s*.0010)*cw;yl*=cw;}
+  float t=c.y;h+=(1.-cw)*(.0013*vn(vec2(t*62.,p.y*19.))+.0008*vn(vec2(t*140.+4.,p.y*47.)));
   h+=.0008*vn(p*118.)+.0004*vn(p*270.+3.);if(um<9.)h+=.00022*vn(p*460.);if(um<3.5)h+=.00007*vn(p*1300.);if(um<1.2)h+=.000020*vn(p*3900.);
   float a=abs(vn(p*vec2(26.,38.)+2.6*vn(p*24.)+4.)-.5),b=abs(vn(p*vec2(61.,74.)+2.*vn(p*50.)+9.)-.5),e=abs(vn(vec2(t*44.+1.6*vn(p*21.),p.y*17.)+30.)-.5);return vec3(h,yl,max(max(smoothstep(.030,.004,a),.6*smoothstep(.028,.004,b))*mix(.55,1.,cw),.8*smoothstep(.030,.004,e)*(1.-cw)));}
 void main(){
@@ -822,7 +870,7 @@ void main(){
   float ex=clamp(pw.x*1.115,XM,XL),eU=edgeU(ex)-pw.y*1.115,eL=pw.y*1.115-edgeL(ex),dp=uZm.z,um=uZm.x*12000.;
   // occlusion from lids and lash curtain
   float ao=max(scleraO(pw),.74*tisM);vec2 cn=corn(pw.xy);float carW=smoothstep(1.25,.70,cn.x)*tisM;
-  if(pw.x<-.8)ao*=(1.-.26*exp(-pow((cn.x-1.22)/.20,2.))*tisM)*(1.-.10*exp(-max(cn.y,0.)/.030)*(1.-tisM))*(1.-.22*exp(-pow((cn.y+.100)/.030,2.))*tisM)*(1.-.45*smoothstep(-1.37,-1.47,pw.x));
+  if(pw.x<-.8)ao*=(1.-.26*exp(-pow((cn.x-1.22)/.20,2.))*tisM)*(1.-.10*exp(-max(cn.y,0.)/.030)*(1.-tisM))*(1.-.22*exp(-pow((cn.y+.100)/.030,2.))*tisM)*(1.-.24*smoothstep(-1.37,-1.47,pw.x));
   float sh=mix(shadowK2(pw,nw,true),1.,.30*tisM),sc=shadowC(pw,nw);
   vec3 K=uKeyC.rgb*uKey.w,cl=uCur.xyz-pw;float d2=dot(cl,cl);cl/=sqrt(d2);vec3 CL=uCurC.rgb*uCur.w/(d2+.12);
   Wn we=win(ve,1);vec4 en=vec4(0.,0.,.5,0.);
@@ -839,11 +887,11 @@ void main(){
     float vf=1.-.75*tisM,deep=v0.g*vf,fine=v0.r*vf*blood,cap=v0.b*blood,mic=v0.a*blood*vf;
     float bed=.10*smoothstep(.62,1.02,abs(pw.x))+.22*smoothstep(.14,.0,cn.y)*smoothstep(-.60,-.86,pw.x)+.05*fbm(p.xy*2.3+5.); // diffuse flush toward the corners
     a*=exp(-(deep*vec3(.30,.40,.26)*.75+fine*vec3(.24,1.25,1.15)*(.62+1.0*irr+.5*dp)*pul+cap*vec3(.10,.95,.88)*(.16+1.1*irr+.75*dp)+mic*vec3(.10,.95,.88)*(.25+.75*dp)+bed*vec3(.10,.95,.90)*(1.+3.*irr)));
-    a=mix(a,a*vec3(1.,.70,.66),irr*.45);
+    a=mix(a,a*vec3(1.,.70,.66),irr*.45);a*=mix(vec3(1.),vec3(.99,.90,.70),uEd[7].w);
     a=mix(a,vec3(.300,.285,.262),.55*smoothstep(.600,.500,r)*(1.-tisM));
     a=mix(a,vec3(.70,.655,.585),max(en.w,0.)*.55);a*=mix(vec3(1),vec3(.60,.42,.28),max(-en.w,0.)*.75); // pale ridges at the limbus, a few pigment specks
     pink*=exp(-vec3(.08,.9,.85)*.34*smoothstep(.45,.75,fbm(pw.xy*vec2(11.,17.)+7.)));
-    a=mix(a,pink*(.7+.6*en.z),tisM);a=mix(a,mix(a,vec3(.60,.44,.38),.55),cor2);
+    a=mix(a,pink*(.7+.6*en.z),tisM);{float ou=smoothstep(.845,.985,pw.x+.035*(vn(pw.xy*vec2(13.,21.)+3.)-.5));if(ou>0.){vec3 li=mix(vec3(.690,.400,.350),vec3(.745,.520,.470),fbm(pw.xy*vec2(9.,15.)+2.));float vv=smoothstep(.030,.006,abs(vn(pw.xy*vec2(37.,26.)+2.2*vn(pw.xy*21.))-.5))+.6*smoothstep(.030,.006,abs(vn(pw.xy*vec2(74.,58.)+1.8*vn(pw.xy*44.)+9.)-.5));li*=exp(-vv*vec3(.06,.50,.46)*.55);li*=.86+.28*vn(pw.xy*83.);a=mix(a,li,ou*.90);ao*=mix(1.,.56+.44*smoothstep(-.005,.060,min(eU,eL)),ou);}} // the outer corner is lined with moist pink tissue in shade, not with bare white
     vec3 nb=normalize(nw+.05*vec3(vn(p.xy*26.)-.5,vn(p.xy*26.+9.)-.5,0.)-E2W(vec3(en.xy,0.))*.8-tisM*vec3(fg,0.)*.9);
     vec3 wr=vec3(.50,.36,.30);
     vec3 d1=max((dot(nb,uKey.xyz)+wr)/(1.+wr),0.),dd=max((dot(nb,cl)+wr)/(1.+wr),0.);
@@ -857,6 +905,7 @@ void main(){
     Wn wi=win(uv,2);vec4 nb=textureLod(tIN,uv,max(lod,uZm.y<3.?0.:.6)),nh=nb;vec4 ab=textureLod(tIC,uv,lod);float full=max(wi.f0,wi.f1);
     nh.xy=mix(nh.xy,textureLod(tIN,uv,lod+1.8).xy,.55);
     if(full>0.){nh=vec4(lay(tGN,wi,4.,nh).xyz,nb.w);ab=lay(tGA,wi,2.,ab);}
+    if(uEd[9].w>0.){float ha=atan(q.y,q.x)-uEd[8].x;ha=abs(ha-6.2831853*floor(ha/6.2831853+.5));vec2 hd=q.xy/max(length(q.xy),1e-4);float hm=smoothstep(uEd[8].y+.10,uEd[8].y-.10,ha+.34*(fbm(hd*3.1+4.)-.5)+.20*(vn(hd*19.)-.5));if(uEd[8].y>3.1)hm=1.;hm*=mix(1.,smoothstep(uEd[8].z+.10,uEd[8].z-.10,rho+.16*(vn(hd*23.)-.5)),step(.001,uEd[8].z));ab.rgb=mix(ab.rgb,sqrt(max(uEd[9].rgb*dot(ab.rgb*ab.rgb,vec3(.40,.48,.12))*3.1,0.)),hm*uEd[9].w);} // a second colour in part of the iris
     vec3 a=ab.rgb,a3=textureLod(tIC,uv,lod+2.6).rgb,a5=textureLod(tIC,uv,lod+4.4).rgb;float ka=mix(.52,.66,dp);a=a*a*ka+(a3*a3*.62+a5*a5*.38)*(1.-ka); // light spreads inside the stroma
     a*=mix(vec3(1.),vec3(1.50,1.32,1.22),dp);a=max(mix(vec3(dot(a,vec3(.3,.6,.1))),a,1.+.30*dp),0.);
     vec3 ni=normalize(vec3(-nh.xy*mix(mix(.22,1.,smoothstep(.30,.62,nh.w)),1.25,dp),1.));
@@ -877,11 +926,14 @@ void main(){
     // ---- pupil and what lies behind it ----
     float edge=smoothstep(.004,-.010,rho);if(uZm.y>4.)edge=smoothstep(.0012,-.0006,rho);
     vec3 pu=vec3(.0009,.0010,.0014);vec2 pp=qp/max(uPup.x,.02);
-    if(uRt.w>.001&&edge>0.){
+    if(max(uRt.w,uFx.x)>.001&&edge>0.){
       vec2 f=uRt.xy+uRt.z*(qp-uRq.xy),q2=(f-uRb.xy)*uRb.zw;vec3 fu=max(abs(q2.x),abs(q2.y))<1.?textureLod(tFu,(.5+.5*q2)*uRs.xy,0.).rgb:vec3(0);float vg=mix(smoothstep(1.08,.25,length(pp)),1.,smoothstep(9.,26.,uZm.y));
-      pu+=fu*uPup.w*.66*mix(.12,1.,vg)*(1.+.06*uMisc.y);}
+      pu+=fu*uPup.w*.66*mix(.12,1.,vg)*(1.+.06*uMisc.y);if(uFx.x>0.){float ro=smoothstep(1.12,.35,length(pp));pu+=uFx.x*vec3(1.30,.095,.022)*(.22+.78*ro)*(.55+1.9*dot(fu,vec3(.5,.35,.15)));}}
     pu+=vec3(.75,.085,.02)*uCurC.a*.030*exp(-dot(pp-cl.xy*.5,pp-cl.xy*.5)*2.6)*(1.-sat(uPup.w*2.)); // red reflex
     {float an=atan(q.y,q.x);vec2 qa=vec2(cos(an),sin(an));float wv=fbm(qa*2.3+4.);ic*=1.-(.52+.34*wv)*smoothstep(.36+.06*wv,.500,r+.012*(fbm(qa*9.)-.5));} // limbal ring, uneven in width and depth
+    if(uEd[7].z>0.){float bd=exp(-pow((r-.452-.012*fbm(q.xy*7.))/.026,2.));ic=mix(ic,vec3(.36,.38,.38)*((l1+l2)/PI+vec3(.10)),uEd[7].z*bd*(.55+.9*fbm(q.xy*5.+8.)));} // the pale ring that comes with age
+    if(uEd[6].w>0.){vec2 lp=p.xy-vec2(.004,.016*uMisc.z);float rl=length(lp);vec2 ld=lp/max(rl,1e-4);float fi=.50*vn(ld*13.+rl*3.)+.32*vn(ld*37.+vec2(rl*7.,3.))+.18*vn(ld*96.+vec2(9.,rl*15.)),dt=.5+.5*vn(lp*310.),cv=smoothstep(.185,.250,rl+.05*(fi-.5))*smoothstep(.512,.492,rl)*smoothstep(.26,.50,fi+.34*smoothstep(.22,.42,rl)-.10*dt);
+      vec3 lc=uEd[6].rgb*(.42+1.05*fi)*(.86+.28*dt);lc=mix(lc,lc*vec3(.10,.10,.12),.9*smoothstep(.425,.490,rl+.02*(fi-.5)));ic=mix(ic,lc*((l1+l2)*.72/PI+vec3(.09)),cv*uEd[6].w);} // a printed lens: the pattern lies on the cornea, not in the iris
     ic=mix(ic,pu,edge);
     al=(HH*(nh.w-.55))*.55*(1.-edge)*smoothstep(4.,12.,uZm.y); // relief, for the focus
     col=mix(ic,col,lim);
@@ -896,15 +948,21 @@ void main(){
   dn=mix(dn,-fg*1.1,tisM);
   dn.y+=mL*(.20*(vn(vec2(pw.x*22.,uCam.w*.1))-.5)+.16*(vn(vec2(pw.x*61.,3.))-.5));
   if(uMisc.z>0.){float y=pw.y*34.+uCam.w*7.+2.6*vn(vec2(pw.x*3.1,pw.y*5.+uCam.w*.7));dn+=uMisc.z*(1.-tisM)*vec2(.010*(vn(vec2(pw.x*9.,pw.y*14.+uCam.w*3.))-.5),.019*sin(y)+.010*sin(y*2.3+pw.x*4.));} // the lid has just drawn a fresh film: it ripples upward and settles
+  float dry=0.,lash=0.;
+  if(uFx.y>0.){float nz=.60*vn(p.xy*vec2(3.3,4.6)+uFx.z)+.27*vn(p.xy*vec2(12.,9.)+uFx.z*2.)+.13*vn(p.xy*31.),th=mix(.90,.33,uFx.y),wl=exp(-pow((nz-th+.012)/.016,2.))*step(tisM,.5);dry=smoothstep(th,th+.030,nz)*(1.-tisM);
+    vec2 gz=vec2(dFdx(nz),dFdy(nz));gz/=max(length(gz),1e-6);dn+=gz*wl*.16*min(uFx.y*3.,1.)+dry*(.085*vec2(vn(p.xy*96.)-.5,vn(p.xy*96.+9.)-.5)+.060*vec2(vn(p.xy*260.)-.5,vn(p.xy*260.+31.)-.5));} // the film tears open: a raised lip round each hole, bare rough cells inside
+  if(uLb.y>0.){vec2 q=(pw.xy-uLa.xy)*rot(uLa.z);float s=clamp(q.x,-.5*uLa.w,.5*uLa.w);vec2 e=vec2(q.x-s,q.y-uLb.x*(s*s-uLa.w*uLa.w/12.)-uLb.x*s*s*s*.9);float d=length(e);lash=exp(-d/.0075);dn-=(rot(uLa.z)*(e/max(d,1e-5)))*.62*exp(-pow(d/.0125,2.))*smoothstep(.0,.0035,d);} // tears climb up both sides of it
+  if(uEd[7].x>0.){vec2 lp=p.xy-vec2(.004,.016*uMisc.z);float rl=length(lp),er=(rl-.592)/.0042;dn+=lp/max(rl,1e-4)*uEd[7].x*(.42*exp(-er*er)-.16*exp(-pow((rl-.604)/.007,2.)));col*=1.-uEd[7].x*.10*exp(-er*er*.5);}
   vec3 nf=normalize(nw+E2W(vec3(dn,0.))+vec3(0,1,.25)*mL*1.25-vec3(0,1,-.2)*mU*.8);
   vec3 R=reflect(rdW,nf);float fr=.024+.976*pow(1.-facing(nf,V),5.);
   // same lashes, seen from the cornea
   vec3 A0=E2W(vec3(0,0,1.10)),mq=pw+R*.42-A0;vec3 md=normalize(mq);vec4 mr=vec4(0);{vec2 mu2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(mu2.x),abs(mu2.y))<1.)mr=textureLod(tMir,.5+.5*mu2,mix(mix(.5,2.5,lim),3.4,tisM));}
-  float lodE=mix(mix(.6,2.6,lim),1.7,tisM);vec3 rf=env(R,lodE)*(uKey.w/2.6);
+  float lodE=mix(mix(.6,2.6,lim),1.7,tisM)+dry*3.4;vec3 rf=env(R,lodE)*(uKey.w/2.6);
   // the oily top layer of the tears is a fraction of a wavelength thick and tints the reflection
   float oil=fbm(p.xy*vec2(3.2,6.5)+vec2(uCam.w*.015,-uCam.w*.03))*2.1+fbm(p.xy*17.+4.)*.5;rf*=1.+(1.-lim)*.085*cos(6.2832*(oil*vec3(1.,1.18,1.42)+vec3(.0,.1,.2)));
-  rf=rf*(1.-mr.a)+mr.rgb;
+  rf=rf*(1.-mr.a)+mr.rgb;rf*=(1.-.86*smoothstep(.80,.93,pw.x))*(1.-.55*smoothstep(-.80,-.95,pw.x)); // in the outer corner the two lids stand in front of the window
   float br=mix(1.,smoothstep(.25,.62,vn(vec2(pw.x*13.,7.))*.6+.4*vn(vec2(pw.x*41.,1.))),mL); // the tear line breaks up
+  rf*=1.-.62*dry;col=mix(col,col*.93+vec3(.012,.012,.0115)*(uKey.w/2.6),dry*.8);col*=1.-.50*lash;
   col+=gz*rf*fr*mix(1.,.80,ti)*mix(.45,1.,smoothstep(-.02,.10,eU))*br*mix(1.,.55+.75*ao,tisM);
   // the shaded lamp that travels with the pointer
   vec3 lv=uCur.xyz-pw;float tl=dot(lv,R);if(tl>0.){vec3 q=R*tl-lv;vec2 l=q.xy/vec2(.15,.115);float tp=l.x*(1.+.35*l.y),d=max(abs(tp),abs(l.y)),sd=smoothstep(1.02,.90,d);
@@ -1126,7 +1184,7 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 s=H(c),b=Bs(c);o=vec4(0);if(s.x<
   else if(uMv.z>0.&&b.w<3.5)sd=clamp(sd+uMv.z*(wp(c).x<-.25?-1.:.45),-1.9,1.9); // the lids meet from the outside in, so the pool is wiped toward the inner corner
   o=vec4(sd,dn,0.,0.);}`;
 // the lower lid moves, and what lies on it moves with it: every column of water is shifted by as much as the skin beneath it
-const FS_TADV=TWAT+`uniform vec4 uL0;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec2 p=wp(c);float u=lidu(p.x),e1=edgeL(p.x),e0=cantY(p.x)-mix(fLo(u)*uL0.y,fLoB(u)*.386+.02*bay(u),uL0.z),D=e1-e0,k=2.7+e1,w=p.y<e1?(p.y+2.7)/k:smoothstep(.26,.03,p.y-e1),j=p.y<e1?1.-D/k:1.;
+const FS_TADV=TWAT+`uniform vec4 uL0;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec2 p=wp(c);float u=lidu(p.x),e1=edgeL(p.x),e0=cantY(p.x)-mix(fLo(u)*uL0.y*(1.+uEx.y*(1.-2.*u)),fLoB(u)*.386+.02*bay(u),uL0.z),D=e1-e0,k=2.7+e1,w=p.y<e1?(p.y+2.7)/k:smoothstep(.26,.03,p.y-e1),j=p.y<e1?1.-D/k:1.;
   float f=float(c.y)-D*w/uDm.w*float(sz_().y),i=floor(f);f-=i;vec4 a=H(ivec2(c.x,int(i))),b=H(ivec2(c.x,int(i)+1));o=mix(a,b,f);o.x=max(o.x,0.)*j;}`;
 const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[8],uDab[8];uniform vec4 uEv;uniform highp sampler2D tS0,tS1;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=sz_();vec4 h=H(c);float a=0.,v=0.;
   if(uK==0){for(int k=0;k<=9;k++){ivec2 n=c+ivec2(0,k);if(n.y>=s.y)break;float w=max(1.-abs(float(k)-texelFetch(tM,n,0).y),0.);if(w>0.){vec4 q=H(n);a+=q.x*w;v+=q.y*q.x*w;}}}
@@ -1209,8 +1267,8 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec4 G=bi(tG,u);vec2 gs=G.xy,gx=G.zw;
   float gl2=length(gx),cov=mix(smoothstep(0.,ed*max(gl2,.25),he),smoothstep(.0012,.0068,he),wt);if(cov<=0.){o=vec4(base,s.a);return;}
   // a true contact angle: the last hair's breadth rounds down to the skin
-  float rim=exp(-he/.0032)*(1.-wt);vec2 g=gs+gx*(.35*rim+kc-1.);{float th=exp(-max(he,0.)/.009)*(1.-wt),rp=(1.-wt)*smoothstep(.003,.016,he)*uEn.z*.085;g+=th*(.06*vec2(vn(p.xy*71.)-.5,vn(p.xy*71.+20.)-.5)+.045*vec2(vn(p.xy*163.+3.)-.5,vn(p.xy*163.+50.)-.5)); // a thin sheet still follows the skin beneath it; a running one is never flat
-    g+=rp*(vec2(.46,.40)*vec2(vn(vec2(p.x*17.,p.y*4.6+uCam.w*4.))-.5,vn(vec2(p.x*13.+7.,p.y*6.+uCam.w*5.))-.5)+.20*vec2(vn(vec2(p.x*37.,p.y*10.+uCam.w*9.))-.5,vn(vec2(p.x*31.+7.,p.y*13.+uCam.w*10.))-.5)+.09*vec2(vn(vec2(p.x*61.,p.y*21.+uCam.w*17.))-.5,vn(vec2(p.x*55.+9.,p.y*25.+uCam.w*19.))-.5));}
+  float rim=exp(-he/.0032)*(1.-wt);vec2 g=gs+gx*(.35*rim+kc-1.);{float th=exp(-max(he,0.)/.0055)*(1.-wt),rp=(1.-wt)*smoothstep(.003,.016,he)*uEn.z*.040;g+=th*(.024*vec2(vn(p.xy*71.)-.5,vn(p.xy*71.+20.)-.5)+.010*vec2(vn(p.xy*163.+3.)-.5,vn(p.xy*163.+50.)-.5)); // a thin sheet still follows the skin beneath it; a running one is never flat
+    g+=rp*(vec2(.46,.40)*vec2(vn(vec2(p.x*17.,p.y*4.6+uCam.w*4.))-.5,vn(vec2(p.x*13.+7.,p.y*6.+uCam.w*5.))-.5)+.10*vec2(vn(vec2(p.x*37.,p.y*10.+uCam.w*9.))-.5,vn(vec2(p.x*31.+7.,p.y*13.+uCam.w*10.))-.5));}
   if(uEn.w>0.&&wt>.5&&he>.003){vec2 w=p.xy*vec2(11.,12.)+vec2(uCam.w*.05,0.),ic=floor(w),r2=h22(ic+7.);if(h21(ic+3.)>1.-.11*uEn.w){vec2 b=w-ic-.3-.4*r2;float r=.05+.13*r2.x*r2.y+.03*r2.x,l=length(b)/r;if(l<1.6)g+=b/max(length(b),1e-4)*(.75*exp(-pow((l-1.)/.20,2.))-.15*exp(-l*l*2.));}} // a few bubbles ride in the pool
   {float ne=uMu.y*wt*smoothstep(.13,-.03,p.y-edgeL(p.x));g+=ne*vec2(.46*(vn(vec2(p.x*9.,p.y*6.+uCam.w*.25))-.5)+.26*(vn(vec2(p.x*21.+4.,p.y*9.-uCam.w*.2))-.5),.26*(vn(vec2(p.x*13.+9.,p.y*8.+uCam.w*.2))-.5));} // held up by every lash root along the rim, the brim is never level
   g+=.022*uEn.y*vec2(vn(p.xy*31.+uCam.w*2.1)-.5,vn(p.xy*31.+40.-uCam.w*1.7)-.5);
@@ -1223,12 +1281,13 @@ vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureL
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
   // what it mirrors: the window with its bars, the lids and lashes around it, the lamp
   vec3 R=reflect(rd,N);vec3 A0=mat3(uEye)*vec3(0,0,1.10),mq=p+R*.42-A0,md=normalize(mq);vec4 mr=vec4(0);{vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(m2.x),abs(m2.y))<1.)mr=textureLod(tMir,.5+.5*m2,1.2);}
-  mr*=smoothstep(-.62,-.38,p.y);float cv=length(fwidth(N));vec3 rf=env(R,clamp(log2(cv*700.+1.),.2,5.))*(uKey.w/2.6);rf*=smoothstep(-.55,-.10,R.z*.5+R.y*.5+.35);rf=rf*(1.-mr.a)+mr.rgb;rf*=mix(.74,.86,wt);
+  mr*=smoothstep(-.62,-.38,p.y);float cv=length(fwidth(N));vec3 rf=env(R,clamp(log2(cv*700.+1.)+3.2*exp(-max(he,0.)/.0055)*(1.-wt),.2,6.))*(uKey.w/2.6);rf*=smoothstep(-.55,-.10,R.z*.5+R.y*.5+.35);rf=rf*(1.-mr.a)+mr.rgb;rf*=mix(.82*smoothstep(.0008,.0060,he),.86,wt);
+  if(wt>.3){float up=smoothstep(.05,.60,R.y),bk=.55*vn(vec2(p.x*7.,p.y*3.+4.))+.45*vn(vec2(p.x*29.+3.,p.y*9.)),ln=smoothstep(.36,.62,bk);rf*=mix(vec3(1.),mix(.10,.80,ln)*mix(vec3(1.),vec3(1.,.93,.88),.5),up*wt*smoothstep(.10,.0,p.y-edgeL(p.x)-.045));rf=mix(rf,min(rf,vec3(1.6)),wt*up);} // along the brim most of the window is hidden behind the upper lid and its lashes: it shows as short, broken glints
   vec3 lv=uCur.xyz-p;float tl=dot(lv,R);if(tl>0.){vec3 w=R*tl-lv;vec2 l=w.xy/vec2(.15,.115);float tp=l.x*(1.+.35*l.y),dd=max(abs(tp),abs(l.y)),sd=smoothstep(1.02,.90,dd);rf+=vec3(1.,.66,.36)*sd*(1.3+5.5*exp(-dot(l-vec2(0.,-.55),l-vec2(0.,-.55))*2.2))*uCur.w*1.05*(1.-mr.a);}
   if(uMu.x>0.&&wt>.4){float el=edgeL(p.x),mk=0.;for(int i=0;i<3;i++){float f=float(i),x0=-.62+.34*f,xx=(p.x-x0)/(.17+.05*f);if(abs(xx)>1.)continue;float yc=el+.030+.016*f+.018*sin(p.x*11.+f*2.+uCam.w*.11)+.009*sin(p.x*29.+f*5.),wd=.0032*(.5+1.1*vn(vec2(p.x*34.+f*9.,f)))*(1.-xx*xx);mk+=smoothstep(wd*1.9,0.,abs(p.y-yc))*(.45+.55*vn(vec2(p.x*61.,p.y*90.)));}
     {vec2 w=p.xy*vec2(17.,23.)+vec2(uCam.w*.03,0.),ic=floor(w),r2=h22(ic+31.);if(h21(ic+12.)>.86)mk+=.8*smoothstep(1.,.2,length((w-ic-.3-.4*r2)*vec2(1.,1.6))/(.05+.09*r2.x))*smoothstep(.16,.05,p.y-el);}
     bg=mix(bg,(dot(bg,vec3(.3,.6,.1))*.55+.10)*vec3(1.,.95,.84),sat(mk)*.42*uMu.x);} // fine threads and flecks of mucus, milky and half clear
-  vec3 col=bg*(1.-F)*mix(1.,.74,rim*.8*smoothstep(.004,.020,Z.w))+rf*F;
+  vec3 col=bg*(1.-F)*mix(1.,.62,rim*.9*smoothstep(.004,.020,Z.w))+rf*F;
   o=vec4(mix(base,min(col,vec3(400.)),cov),mix(s.a,p.z-uCamF.w,cov*step(.004,he)));}`;
 
 // untouched skin counts as 1; the window is wide, so its light is soft: the patches are blurred with distance through the water
@@ -1400,8 +1459,8 @@ function view(e,t,up){const f=norm([e[0]-t[0],e[1]-t[1],e[2]-t[2]]),r=norm(cross
 const persp=(tx,ty,n,f)=>[1/tx,0,0,0,0,1/ty,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0],ortho=(s,n,f)=>[1/s,0,0,0,0,1/s,0,0,0,0,2/(n-f),0,0,0,(f+n)/(n-f),1];
 
 // ---------- frame constants ----------
-const F=new Float32Array(16*4+4*34),ubo=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,ubo);gl.bufferData(gl.UNIFORM_BUFFER,F.byteLength,gl.DYNAMIC_DRAW);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ubo);
-const SLOT={cam:64,camR:68,camU:72,camF:76,lid:80,gaze:84,key:88,keyC:92,cur:96,curC:100,pup:104,misc:108,res:112,zm:116,w:120,wa:152,wb:156,wc:160,wd:164,rt:168,rq:172,rb:176,rs:180,lf:184,cb:188,bv:192};
+const F=new Float32Array(16*4+4*50),ubo=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,ubo);gl.bufferData(gl.UNIFORM_BUFFER,F.byteLength,gl.DYNAMIC_DRAW);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,ubo);
+const SLOT={cam:64,camR:68,camU:72,camF:76,lid:80,gaze:84,key:88,keyC:92,cur:96,curC:100,pup:104,misc:108,res:112,zm:116,w:120,wa:152,wb:156,wc:160,wd:164,rt:168,rq:172,rb:176,rs:180,lf:184,cb:188,bv:192,ro:196,ex:200,fx:204,rub:208,ru2:212,la:216,lb:220,ed:224};
 const put=(k,a,b,c,d)=>{const i=SLOT[k];F[i]=a;F[i+1]=b;F[i+2]=c;F[i+3]=d;};
 const pushFrame=()=>{gl.bindBuffer(gl.UNIFORM_BUFFER,ubo);gl.bufferSubData(gl.UNIFORM_BUFFER,0,F);};
 
@@ -1435,16 +1494,16 @@ function lashes(seed){
   const R=rng(seed),L=[],W=RX-LX,N=()=>(R()+R()+R()-1.5)/1.5;
   // lashes stand in untidy groups whose tips lean together; neighbouring groups cross, some spots stay bare, no two are alike
   const row=(side,n,u0,u1,o)=>{let u=u0;const step=(u1-u0)/n;
-    while(u<u1){const big=R(),m=big<.22?1:big<.55?2+floor(R()*2):3+floor(R()*4),cu=min(u+m*step*.5,u1),cx=LX+cu*W,ln=o.len(cu)*(.80+.36*R()),lean=o.lean(cx)+N()*o.wild,tx=cx+Math.sin(lean)*ln*.62,curl=N()*.24,lift=N()*.16,tight=.45+.55*R();
-      for(let i=0;i<m&&u<u1;i++){u+=step*(.35+1.3*R());const x=LX+u*W,l=ln*(i&&R()<.18?.45+.25*R():.78+.30*R()),y0=o.lean(x)*.45+N()*.14,odd=R()<.12?N()*.55:0;
+    while(u<u1){const big=R(),m=big<.20?1:big<.48?2+floor(R()*2):3+floor(R()*5),cu=min(u+m*step*.5,u1),cx=LX+cu*W,ln=o.len(cu)*(.80+.36*R()),lean=o.lean(cx)+N()*o.wild*(R()<.2?2.1:1),tx=cx+Math.sin(lean)*ln*.62,curl=N()*.24,lift=N()*.16,tight=.45+.55*R();
+      for(let i=0;i<m&&u<u1;i++){u+=step*(R()<.22?.10+.25*R():.35+1.55*R()*R()+.35*R());const x=LX+u*W+N()*.006,l=ln*(i&&R()<.18?.45+.25*R():.78+.30*R()),y0=o.lean(x)*.45+N()*.14,odd=R()<.24?(R()<.5?-1:1)*(.22+.55*R()):0;
         // extra lean that carries this tip to where the group meets
-        const want=Math.asin(clamp((tx-x)/(l*.62),-.92,.92)),y1=clamp(mix(lean*1.1-y0+N()*.3,(want-y0)*1.75,tight)+odd,-1.5,1.5);
+        const want=Math.asin(clamp((tx-x)/(l*.62),-.92,.92)),y1=clamp(mix(lean*1.1-y0+N()*.3,(want-y0)*1.75,tight)+odd*1.1,-1.5,1.5);
         L.push([x,side,o.band*R()*(.35+.65*R()),l,o.a0+lift+N()*.16,o.a1+curl+N()*.13+odd*.4,y0,y1,o.rad*(.74+.46*Math.sqrt(R())),R()*6.28,R(),N()*.10]);}
-      if(R()<o.bare)u+=step*(1+2.2*R());}};
-  row(1,106,.195,.985,{len:u=>.70*(.26+.78*ss(.10,.55,u)-.12*ss(.88,1,u)),rad:.00425,a0:-.40,a1:1.34,lean:x=>(x+.30)*.62,wild:.20,band:.062,bare:.16});
-  row(1,34,.205,.975,{len:u=>.44*(.34+.66*ss(.02,.55,u)),rad:.0031,a0:-.20,a1:1.20,lean:x=>(x+.30)*.55,wild:.34,band:.080,bare:.40});
-  row(-1,64,.212,.965,{len:u=>.43*(.40+.62*ss(.03,.6,u)-.10*ss(.9,1,u)),rad:.0034,a0:.02,a1:1.30,lean:x=>(x+.22)*.62,wild:.26,band:.055,bare:.34});
-  row(-1,20,.235,.94,{len:u=>.25*(.5+.5*ss(.05,.6,u)),rad:.0025,a0:.10,a1:1.05,lean:x=>(x+.22)*.5,wild:.40,band:.070,bare:.5});
+      if(R()<o.bare)u+=step*(.8+2.6*R()*R()+.6*R());}};
+  row(1,112,.195,.985,{len:u=>.70*(.26+.78*ss(.10,.55,u)-.12*ss(.88,1,u)),rad:.0038,a0:-.40,a1:1.34,lean:x=>(x+.30)*.62,wild:.27,band:.078,bare:.26});
+  row(1,34,.205,.975,{len:u=>.44*(.34+.66*ss(.02,.55,u)),rad:.0029,a0:-.20,a1:1.20,lean:x=>(x+.30)*.55,wild:.46,band:.092,bare:.40});
+  row(-1,56,.212,.965,{len:u=>.43*(.40+.62*ss(.03,.6,u)-.10*ss(.9,1,u)),rad:.0034,a0:.02,a1:1.30,lean:x=>(x+.22)*.62,wild:.26,band:.055,bare:.34});
+  row(-1,16,.235,.94,{len:u=>.25*(.5+.5*ss(.05,.6,u)),rad:.0025,a0:.10,a1:1.05,lean:x=>(x+.22)*.5,wild:.40,band:.070,bare:.5});
   return L;
 }
 // ---------- vessels: branching random walks turned into ribbons ----------
@@ -1546,9 +1605,9 @@ const PT={W:2048};
 // from the wall outward, and a mouth that widens like the bell of a trumpet instead of a pipe stuck into a pipe
 function joints(L){const side=g=>g===0||g===2?0:g===1||g===4?1:-1;for(const p of L){if(side(p.g)<0||p.n<6)continue;const X=p.x[0],Y=p.y[0];let q=null,bw=0;
     for(const r of L){if(r===p||side(r.g)!==side(p.g)||(r.g>1)!==(p.g>1)||r.wx<p.wx*.8)continue;const b=r.b,m=r.wx*1.3;if(X<b[0]-m||X>b[2]+m||Y<b[1]-m||Y>b[3]+m)continue;for(let i=0;i<r.n;i++){const w=r.w[i]+r.ds*.6;if(abs(r.x[i]-X)<w&&abs(r.y[i]-Y)<w&&r.w[i]>bw&&i>0){bw=r.w[i];q=r;}}}
-    if(!q)continue;const at=new Float32Array(p.n);let out=-1;for(let i=0;i<min(p.n,60);i++){let bd=9,w=bw;for(let j=0;j<q.n-1;j++){const ax=q.x[j],ay=q.y[j],bx=q.x[j+1]-ax,by=q.y[j+1]-ay;if(abs(ax-p.x[i])>bw*2+q.ds*2||abs(ay-p.y[i])>bw*2+q.ds*2)continue;const t=clamp(((p.x[i]-ax)*bx+(p.y[i]-ay)*by)/(bx*bx+by*by),0,1),e=hypot(ax+bx*t-p.x[i],ay+by*t-p.y[i]);if(e<bd){bd=e;w=q.w[j];}}
+    if(!q)continue;const at=new Float32Array(p.n);let out=-1,ux=1,uy=0;for(let i=0;i<min(p.n,60);i++){let bd=9,w=bw,jj=0;for(let j=0;j<q.n-1;j++){const ax=q.x[j],ay=q.y[j],bx=q.x[j+1]-ax,by=q.y[j+1]-ay;if(abs(ax-p.x[i])>bw*2+q.ds*2||abs(ay-p.y[i])>bw*2+q.ds*2)continue;const t=clamp(((p.x[i]-ax)*bx+(p.y[i]-ay)*by)/(bx*bx+by*by),0,1),e=hypot(ax+bx*t-p.x[i],ay+by*t-p.y[i]);if(e<bd){bd=e;w=q.w[j];jj=j;}}if(!i){ux=q.x[jj+1]-q.x[jj];uy=q.y[jj+1]-q.y[jj];const l=hypot(ux,uy)||1;ux/=l;uy/=l;}
       at[i]=max(0,1-(bd/w)**2);if(at[i]<=.02){out=i;break;}}
-    if(out<0)continue;const s0=out*p.ds;p.at=at;p.lead=s0*12000;const w0=p.w[out],fl=.55*clamp(bw*1.5/s0,0,1)**2;for(let i=0;i<p.n;i++){const s=abs(i*p.ds-s0);if(i>out&&s>w0*7)break;p.w[i]=min(p.w[i]*(1+fl*Math.exp(-s/(w0*1.25))),bw*.95);}p.wx=max(p.wx,...p.w.slice(0,out+4));}}
+    if(out<0)continue;const s0=out*p.ds;{const dx=p.x[out]-p.x[0],dy=p.y[out]-p.y[0],k=dx*ux+dy*uy,fx=k*ux-dx,fy=k*uy-dy;if(-fx*dy+fy*dx<0)for(let i=0;i<=out;i++)at[i]=-at[i];}p.at=at; /* the sign tells which flank of the branch faces the far wall of its parent */p.lead=s0*12000;const w0=p.w[out],fl=.55*clamp(bw*1.5/s0,0,1)**2;for(let i=0;i<p.n;i++){const s=abs(i*p.ds-s0);if(i>out&&s>w0*7)break;p.w[i]=min(p.w[i]*(1+fl*Math.exp(-s/(w0*1.25))),bw*.95);}p.wx=max(p.wx,...p.w.slice(0,out+4));}}
 // sets: [paths, mask, group]; returns the list ribWin draws from and the texture the cells ride on
 function pathTex(sets,ds){const L=[];let off=0;const d=[];for(const [paths,m,g] of sets)for(const p of paths){if(p.length<3)continue;const e=even(p,ds),n=e.length,x=new Float64Array(n),y=new Float64Array(n),w=new Float32Array(n),k=new Float32Array(n),E=new Float64Array(n);let a=1e9,c=1e9,b=-1e9,f=-1e9,wx=0;
     for(let i=0;i<n;i++){const q=e[i];x[i]=q.x;y[i]=q.y;w[i]=q.w;k[i]=q.k;E[i]=i*e.ds;wx=max(wx,q.w);a=min(a,q.x);c=min(c,q.y);b=max(b,q.x);f=max(f,q.y);d.push(q.x,q.y,q.w,q.k);}
@@ -1612,10 +1671,10 @@ const newCell=s=>({s,h:random(),w:random()<.006?1:random()<.03?.3:0,nx:-1,pr:-1,
 // ---------- drawing ----------
 // tubes as a smooth field: 1 on the axis, 0 at the wall, falling on outside. Fields are added as exponentials, so tubes that meet flow into each other
 const TUBE=`const float KT=5.,E0=.0019305;
-void tube(float s,float c,float k,vec4 M,int g,float in_,out vec4 a,out vec4 b){float ph=1.-s*s-c*c;float E=max(exp(KT*max(ph,-1.25))-E0,0.)*exp(-KT*1.2*in_);a=g==0?vec4(E,E*k,0.,0.):g==1?vec4(0.,0.,E,E*k):vec4(0);b=g==2?vec4(E,E*k,E*M.x,0.):vec4(0);}`;
+void tube(float s,float c,float k,vec4 M,int g,float in_,out vec4 a,out vec4 b){float ph=1.-s*s-c*c;float E=max(exp(KT*max(ph,-1.25))-E0,0.)*exp(-KT*1.2*abs(in_)*(1.+1.9*max(s*sign(in_),0.)));a=g==0?vec4(E,E*k,0.,0.):g==1?vec4(0.,0.,E,E*k):vec4(0);b=g==2?vec4(E,E*k,E*M.x,0.):vec4(0);}`;
 const VS_TUBE=`layout(location=0) in vec4 p;layout(location=1) in vec4 q;out vec4 a;out float k,t;void main(){a=vec4(q.x,p.z,q.y,q.w);k=p.w;t=q.z;gl_Position=vec4(p.xy,0.,1.);}`;
-const FS_TUBE=TUBE+`in vec4 a;in float k,t;uniform vec4 uM;uniform int uG;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){tube(a.y,a.w,k,uM,uG,max(t,0.),o,o2);}`;
-const FS_FLOW=`in vec4 a;in float k,t;uniform vec4 uM;out vec4 o;void main(){if(abs(a.y)>1.02||a.w!=0.||t>.30)discard;o=vec4(a.xyz,uM.y);}`;
+const FS_TUBE=TUBE+`in vec4 a;in float k,t;uniform vec4 uM;uniform int uG;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){tube(a.y,a.w,k,uM,uG,t,o,o2);}`;
+const FS_FLOW=`in vec4 a;in float k,t;uniform vec4 uM;out vec4 o;void main(){if(abs(a.y)>1.02||a.w!=0.||abs(t)>.30)discard;o=vec4(a.xyz,uM.y);}`;
 // one capillary of the mesh, straight from its textures
 const VS_CAPT=`uniform sampler2D tNo,tEd;uniform ivec4 uR;uniform vec4 uQ;uniform float uTx;out vec2 a;flat out float K;out float Ve;
 void main(){int id=gl_InstanceID,k=id%3,n=id/3;ivec2 c=uR.xy+ivec2(n%uR.z,n/uR.z);vec4 e=texelFetch(tEd,ivec2(c.x*3+k,c.y),0);int j=c.y-172;ivec2 b=k==0?c:k==1?c-ivec2(1,0):(j&1)!=0?c-ivec2(0,1):c-ivec2(1,1);
@@ -1796,7 +1855,7 @@ function tearVol(){into(TR_.S[1]);const a=new Float32Array(512);gl.readPixels(0,
 
 // where the window's light ends up once it has gone through the water
 function tearLight(now){const T_=TR_;T_.all=0;if(!T_.C){const f=gl.RGBA16F;T_.C=fbo([tex(T_.w,T_.h,f,0)]);T_.C2=fbo([tex(T_.w,T_.h,f,0)]);into(T_.C2);gl.clearColor(1,0,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}const st=T_.w>700?2:1,gx=floor(T_.w/st),gy=floor(T_.h/st);
-  T_.lk=(T_.lk||0)+1;if(T_.lk%2===1||now){into(T_.C);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);use(P.tcau,{uDm:DM(),tH:cur(),tB:T_.B.c[0],tOn:T_.On,uAll:0,uLd:[...norm(THEME.key),0],uG:[T_.w/64/st,T_.w/64/st,st,0]});gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,(T_.w/64/st)**2*6,2048);gl.disable(gl.BLEND);
+  T_.lk=(T_.lk||0)+1;if(T_.lk%2===1||now){into(T_.C);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);use(P.tcau,{uDm:DM(),tH:cur(),tB:T_.B.c[0],tOn:T_.On,uAll:0,uLd:[...S.key,0],uG:[T_.w/64/st,T_.w/64/st,st,0]});gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,(T_.w/64/st)**2*6,2048);gl.disable(gl.BLEND);
   tp(P.tcab,T_.C2,{tH:cur(),tA:T_.C.c[0]});}
   if(!T_.Z0){T_.Z0=fbo([tex(T_.w,T_.h,gl.RGBA32F,0),tex(T_.w,T_.h,gl.RGBA32F,0)]);T_.G=fbo([tex(T_.w,T_.h,gl.RGBA32F,0)]);}
   tp(P.tsur,T_.Z0,{tH:cur(),tB:T_.B.c[0],uK:0});tp(P.tsur,T_.Z,{tH:cur(),tB:T_.B.c[0],tA:T_.Z0.c[0],tA2:T_.Z0.c[1],uK:1});tp(P.tgrd,T_.G,{tH:cur(),tB:T_.B.c[0],tZ:T_.Z.c[0]});}
@@ -1896,7 +1955,7 @@ function lidFilm(to){const l=CR.fb;if(!l||!l.length||S.blink>.985)return;const A
   gl.bindBuffer(gl.ARRAY_BUFFER,BD.f);gl.bufferSubData(gl.ARRAY_BUFFER,0,A);into(to);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);use(P.lidf,{tS:RT.wa.c[0],tEnv:T.env,uDm:DM()});gl.bindVertexArray(BD.g.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,min(8,l.length));gl.disable(gl.BLEND);}
 const BD={n:0,b:null,v:null,a:new Float32Array(8*160)};
 function beads(to){const c=CR,A=BD.a;let n=0;const put=(x,y,z,V,len,neck,al,s)=>{if(n>=160)return;A.set([x,y,z,Math.cbrt(V*UL*3/(4*PI)),len,neck,al,s],n*8);n++;};
-  const L=norm(THEME.key),list=[];
+  const L=S.key,list=[];
   for(const k of c.cl)if(k.V>.06){const p=tipOf(k),f=clamp(k.V/4,0,1),r=Math.cbrt(k.V*UL*.2387);list.push([p[0],p[1]-r*.55,p[2],k.V,1.22+.2*f,.60,1,fract_(k.x*7.3),r]);}
   for(const d of c.drops){const r=Math.cbrt(d.V*UL*.2387),st=min(4.5,1+max(0,abs(d.vy)-3)*.0026/r);list.push([d.x,d.y,d.z,d.V,st,0,1/Math.sqrt(st),d.s,r]);}
   for(const q of list){const h=q[2]-fzJ(q[0],q[1])-.01;if(h<0||q[8]<.012)continue;const t=h/max(L[2],.3),x=q[0]-L[0]*t,y=q[1]-L[1]*t,R=q[8]*(1.25+h*1.6);put(x,y,fzJ(x,y)+.01,4/3*PI*R*R*R/UL,0,0,q[6]*q[6]*min(1,q[8]*q[8]/(R*R)*2.2)*.8,0);}
@@ -1928,7 +1987,7 @@ let mSleeve,mSleeveLo,mNear,mChair,mLash,mFuzz,mLashMid,mLashHi,mFuzzHi;
 const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0],y:S.rb[1],hx:S.rb[2]*1.09,hy:S.rb[3]*1.09}),frame:.80,dof:12,clickLight:true,key:[-.46,.50,.80],
   keyI:s=>3.0*(1+1.30*s.lamp)*(1+(calm?0:.03)*sin(s.t*.23)),keyC:()=>[1.,.992,.975],curI:s=>.34*(1+.9*s.lamp),curC:()=>[1.,.74,.50],
   programs:()=>({env:prog(VS_QUAD,FS_ENV),irisBg:prog(VS_QUAD,FS_IRISBG),iris:prog(VS_IRIS,FS_IRIS),irisN:prog(VS_QUAD,FS_IRISN),vein:prog(VS_VEIN,FS_VEIN),veinW:prog(VS_VEINW,FS_VEINW),conj:prog(VS_QUAD,FS_CONJ),tube:prog(VS_TUBE,FS_TUBE),flow:prog(VS_TUBE,FS_FLOW),capT:prog(VS_CAPT,FS_CAPT),lane:prog(VS_LANE,FS_LANE),capC:prog(VS_CAPC,FS_LANE),lum:prog(VS_LUM,FS_LUM),ret:prog(VS_QUAD,FS_RET),deep:prog(VS_QUAD,FS_DEEP),tbs:prog(VS_SKIN,FS_TBS),tbg:prog(VS_GLOBE,FS_TBG),tbf:prog(VS_FLOOR,FS_TBF),tlip:prog(VS_QUAD,FS_TLIP),tfix:prog(VS_QUAD,FS_TFIX),tpre:prog(VS_TQ,FS_TPRE),tblur:prog(VS_TQ,FS_TBLUR),tvel:prog(VS_TQ,FS_TVEL),tdsp:prog(VS_TQ,FS_TDSP),tmov:prog(VS_TQ,FS_TMOV),tadv:prog(VS_TQ,FS_TADV),tlam:prog(VS_TQ,FS_TLAM),tlb:prog(VS_TQ,FS_TLB),trel:prog(VS_TQ,FS_TREL),tone:prog(VS_QUAD,FS_TONE),tcau:prog(VS_TCAU,FS_TCAU),tcab:prog(VS_TQ,FS_TCAB),water:prog(VS_QUAD,'/*fast*/'+LIGHT+FS_WATER),tsee:prog(VS_QUAD,FS_TSEE),tsur:prog(VS_TQ,FS_TSUR),tsum:prog(VS_TQ,FS_TSUM),tgrd:prog(VS_TQ,FS_TGRD),ton:prog(VS_QUAD,FS_TON),ttip:prog(VS_TIP,FS_TIP),lidf:prog(VS_LIDF,LIGHT+FS_LIDF),bead:prog(VS_BEAD,'/*fast*/'+LIGHT+FS_BEAD),fur:prog(VS_FUR,FS_FUR),pit:prog(VS_PIT,FS_PIT),
-    skinH:prog(VS_QUAD,FS_SKINH),skinN:prog(VS_QUAD,FS_SKINN),fund:prog(VS_QUAD,FS_FUND),fuzz:prog(VS_FUZZ,LIGHT+FS_FUZZ),chair:prog(VS_CHAIR,LIGHT+FS_FUZZ),sleeve:prog(VS_SLEEVE,LIGHT+FS_SKIN),pSkin:prog(VS_SKIN,FS_PROBE),pGlobe:prog(VS_GLOBE,'#define PROBE\n'+LIGHT+FS_GLOBE)}),
+    skinH:prog(VS_QUAD,FS_SKINH),skinN:prog(VS_QUAD,FS_SKINN),fund:prog(VS_QUAD,FS_FUND),fuzz:prog(VS_FUZZ,LIGHT+FS_FUZZ),chair:prog(VS_CHAIR,LIGHT+FS_FUZZ),sleeve:prog(VS_SLEEVE,LIGHT+FS_SKIN),loose:prog(VS_LOOSE,LIGHT+FS_LASH),sLoose:prog(VS_LOOSE,'void main(){}'),mcam:prog(VS_QUAD,FS_MCAM),pSkin:prog(VS_SKIN,FS_PROBE),pGlobe:prog(VS_GLOBE,'#define PROBE\n'+LIGHT+FS_GLOBE)}),
   bakes(){
     const n=Q.skin,drop=(...x)=>x.forEach(t=>gl.deleteTexture(t.t)),blendMax=on=>{if(on){gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE);}else{gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);}};
     const veins=(sets,size,s)=>{const t=tex(size,size,gl.RGBA8,1),f=fbo([t]);into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);blendMax(1);
@@ -2017,6 +2076,140 @@ const AU=(()=>{let c,out,on=true,hum,humG,noise;
     blink(){THEME.sBlink(tone,hiss);},move(e){THEME.sMove(tone,hiss,e);},poke(){THEME.sPoke(tone,hiss);},change(){THEME.sChange(tone,hiss);}};
 })();
 
+// ---------- the editor: hidden until E is pressed; everything it sets lives in the address, so a link is a saved eye ----------
+const ED=(()=>{
+  const D={p:0,seed:0,outer:'',inner:'',ring:.34,pupil:0,second:'#7fa8c9',amount:0,where:140,width:80,middle:0,yellow:0,red:0,age:0,skin:0,flush:1,length:1,curl:0,thick:1,many:1,lashcol:'#6b3f22',tint:0,mascara:0,shade:'#8c5648',shadow:0,shimmer:0,line:'#0f0c0c',liner:0,wing:0,under:0,lens:'#3f86c8',lensamt:0,edge:0,lx:0,ly:0};
+  // what each slider may be: least, most
+  const R={p:[0,6],seed:[0,999],ring:[.18,.62],pupil:[-.06,.10],amount:[0,1],where:[0,360],width:[10,180],middle:[0,1],yellow:[0,1],red:[0,.8],age:[0,1],skin:[-.10,1.5],flush:[.35,1.9],length:[.3,1.6],curl:[-.7,.8],thick:[.6,1.8],many:[.05,1],tint:[0,1],mascara:[0,1],shadow:[0,1],shimmer:[0,1],liner:[0,1],wing:[0,1],under:[0,1],lensamt:[0,1],edge:[0,1],lx:[-1,1],ly:[-1,1]};
+  const PLACE=[['Iris',[['p','Color',IRIS.map(i=>i.n)],['outer','Outer color'],['inner','Inner color'],['ring','Inner ring size'],['pupil','Pupil size'],['seed','New pattern',1]]],
+    ['Second iris color',[['second','Color'],['amount','Strength'],['where','Where'],['width','How wide'],['middle','Only near the pupil']]],
+    ['Eye',[['age','Age'],['red','Redness'],['yellow','Yellowing']]],['Skin',[['skin','Skin tone'],['flush','Pinkness']]],
+    ['Lashes',[['length','Length'],['curl','Curl'],['thick','Thickness'],['many','How many'],['lashcol','Color'],['tint','Color strength'],['mascara','Mascara']]],
+    ['Makeup',[['shade','Eyeshadow'],['shadow','Shadow strength'],['shimmer','Shimmer'],['line','Eyeliner'],['liner','Liner thickness'],['wing','Wing'],['under','Under the eye']]],
+    ['Contact lens',[['lens','Color'],['lensamt','Color strength'],['edge','Visible edge']]]];
+  const v={...D},u=new Float32Array(40),t=new Float32Array(40),hex=/^#[0-9a-f]{6}$/i,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),lin=h=>rgb(h).map(x=>Math.pow(x,2.2));
+  const goal=()=>{const a=v.age,gr=ss(.45,1,a)*.75,lc=lin(v.lashcol).map((x,i)=>mix(x*.55,[.30,.285,.27][i],gr));t.set([v.skin,v.flush,a,0,...lin(v.shade),v.shadow,...lin(v.line).map(x=>x*.8),v.liner,v.liner>0?v.wing:0,v.mascara,v.shimmer,v.under,v.length*(1-.20*a),v.curl-.15*a,v.thick*(1-.14*a),v.many*(1-.22*a),...lc,max(v.tint,gr),...lin(v.lens),v.lensamt,max(v.edge,v.lensamt*.55),0,ss(.40,1,a)*.62,min(1,v.yellow*.8+.38*a),v.where*PI/180-PI,v.width>=180?3.3:v.width*PI/360,v.middle?mix(.85,.28,v.middle):0,0,...lin(v.second),v.amount]);};
+  goal();u.set(t);
+  return {D,R,PLACE,v,u,t,hex,rgb,goal,pose:[0,0,0,0],open:false,el:null,on:false};
+})();
+function edGlide(dt){const k=1-exp(-dt/.11);for(let i=0;i<40;i++)ED.u[i]=abs(ED.t[i]-ED.u[i])<1e-4?ED.t[i]:mix(ED.u[i],ED.t[i],k);ED.pose=[ED.u[16]*.3,ED.u[17]*.2,ED.u[18]*.03,ED.u[19]*.2];}
+let edT=0,edW=0;
+function edIris(now){clearTimeout(edT);edT=setTimeout(()=>{const v=ED.v,b=IRIS[v.p]||IRIS[0];let n=v.p;if(v.outer||v.inner||v.ring!==ED.D.ring){const f=v.outer?ED.rgb(v.outer).map(x=>x*.80):b.f,c=v.inner?ED.rgb(v.inner).map(x=>x*.85):b.c;n=THEME.presets;IRIS[n]={f,d:v.outer?f.map(x=>x*.17):b.d,c,p:v.inner?c.map(x=>x*.42):b.p,m:[v.ring,b.m[1]*(.6+v.ring*1.2),0,b.m[3]],s:b.s};}S.preset=v.p;THEME.iris(n,v.seed?v.seed*3.17:THEME.seed);},now?0:140);}
+// into the address, and back out of it
+function edSave(){const v=ED.v,D=ED.D,o=[];{const l=S.keyT,d=K0;v.lx=v.ly=0;if(hypot(l[0]-d[0],l[1]-d[1])>.01){v.lx=+l[0].toFixed(3);v.ly=+l[1].toFixed(3);}}for(const k in D)if(v[k]!==D[k]&&v[k]!=='')o.push(k+'='+(typeof v[k]==='number'?+v[k].toFixed(3):v[k].replace('#','')));
+  clearTimeout(edW);edW=setTimeout(()=>{try{history.replaceState(null,'',location.pathname+location.search+(o.length?'#'+o.join('&'):''));}catch{}},250);}
+function edLoad(first){const v=ED.v,q=new URLSearchParams(location.hash.slice(1)),old=[v.p,v.seed,v.outer,v.inner,v.ring].join();Object.assign(v,ED.D);for(const [k,x] of q){if(!(k in ED.D))continue;if(ED.R[k]){const n=parseFloat(x),[a,b]=ED.R[k];if(isFinite(n))v[k]=k==='p'||k==='seed'?Math.round(clamp(n,a,b)):clamp(n,a,b);}else if(ED.hex.test('#'+x))v[k]='#'+x.toLowerCase();}
+  if(v.lx||v.ly){const r=v.lx*v.lx+v.ly*v.ly;S.keyT=norm3([v.lx,v.ly,sqrt(max(1-r,.04))]);}else S.keyT=[...K0];ED.goal();if(first){ED.u.set(ED.t);S.key=[...S.keyT];}if([v.p,v.seed,v.outer,v.inner,v.ring].join()!==(first?'0,0,,,0.34':old))edIris(true);if(ED.el)edShow();}
+function edSet(k,x){ED.v[k]=x;if(k==='p'){ED.v.outer=ED.v.inner='';ED.v.ring=ED.D.ring;}if(['p','seed','outer','inner','ring'].includes(k))edIris();if((k==='second')&&!ED.v.amount)ED.v.amount=.9;if(k==='shade'&&!ED.v.shadow)ED.v.shadow=.6;if(k==='line'&&!ED.v.liner)ED.v.liner=.4;if(k==='lens'&&!ED.v.lensamt)ED.v.lensamt=.85;if(k==='lashcol'&&!ED.v.tint)ED.v.tint=.9;ED.goal();edSave();edShow();}
+function edShow(){if(!ED.el)return;const b=IRIS[ED.v.p]||IRIS[0],hx=(c,g)=>'#'+c.map(x=>Math.round(clamp(x/g,0,1)*255).toString(16).padStart(2,'0')).join('');for(const i of ED.el.querySelectorAll('[data-k]')){const k=i.dataset.k;if(i===document.activeElement&&i.type==='color')continue;i.value=ED.v[k]===''?hx(k==='outer'?b.f:b.c,k==='outer'?.80:.85):ED.v[k];}}
+function edRandom(){const v=ED.v,r=random,pick=a=>a[floor(r()*a.length)],h=(a,s,l)=>{const f=n=>{const k=(n+a/30)%12;return Math.round(255*(l-s*min(l,1-l)*max(-1,min(k-3,9-k,1)))).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);};Object.assign(v,ED.D,{p:floor(r()*7),seed:1+floor(r()*998),skin:r()<.45?.2*r()-.05:r()*1.4,flush:.7+.7*r(),length:.7+.7*r(),curl:-.2+.6*r(),many:.55+.45*r(),age:r()<.35?r():0,pupil:-.02+.06*r()});
+  if(r()<.4){v.outer=h(pick([28,38,95,150,195,210,265]),.15+.5*r(),.30+.28*r());v.inner=h(pick([22,32,42,48]),.45+.4*r(),.26+.22*r());}if(r()<.3){v.second=h(pick([25,45,200,120]),.5,.45);v.amount=.9;v.where=Math.round(r()*360);v.width=40+Math.round(r()*110);}if(r()<.45){v.shade=h(r()*360,.3+.4*r(),.28+.3*r());v.shadow=.35+.5*r();v.shimmer=r()<.5?r():0;}if(r()<.5){v.liner=.2+.6*r();v.wing=r()<.6?r():0;v.mascara=.5+.5*r();}if(r()<.2){v.lens=h(pick([200,270,150,0,45]),.7,.45);v.lensamt=.9;}
+  ED.goal();edIris();edSave();edShow();}
+function edToggle(){ED.open=!ED.open;if(!ED.el){const st=document.createElement('style');st.textContent=`.ed{position:fixed;top:14px;right:14px;bottom:14px;width:min(310px,calc(100vw - 28px));display:flex;flex-direction:column;box-sizing:border-box;background:rgba(27,21,19,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:#f4ebe5;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;border-radius:12px;overflow:hidden;cursor:default;user-select:none;z-index:5}
+.ed[hidden]{display:none}.ed header,.ed footer{display:flex;gap:8px;align-items:center;padding:12px 14px}.ed header{justify-content:space-between;font-size:15px;font-weight:600}.ed main{overflow-y:auto;flex:1;padding:0 14px 6px;scrollbar-width:thin;scrollbar-color:#7a675d transparent}
+.ed h2{font-size:13px;font-weight:600;margin:16px 0 6px;color:#e6b98c}.ed section:first-child h2{margin-top:2px}.ed label{display:grid;grid-template-columns:122px 1fr;align-items:center;min-height:30px;gap:10px}.ed input[type=range]{width:100%;margin:0;accent-color:#d99a5b;cursor:pointer}.ed input[type=color]{width:46px;height:24px;padding:0;border:1px solid #6d5b52;border-radius:6px;background:none;cursor:pointer}
+.ed select,.ed button{font:inherit;color:inherit;background:#43362f;border:1px solid #66544a;border-radius:7px;padding:6px 10px;cursor:pointer}.ed select{width:100%;box-sizing:border-box;padding:5px 6px}.ed button:hover{background:#544338}.ed button[aria-pressed=true]{background:#d99a5b;color:#20160f;border-color:#d99a5b}.ed :focus-visible{outline:2px solid #ffd2a1;outline-offset:1px}.ed .do{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.ed footer{border-top:1px solid #46382f}.ed footer button{flex:1;padding:8px 6px}.ed .x{padding:2px 9px;line-height:1.4}.ed p{margin:8px 0 2px;color:#cbb9ae}`;document.head.append(st);
+    const el=ED.el=document.createElement('aside');el.className='ed';el.setAttribute('aria-label','Eye editor');const row=([k,n,o])=>{const r=ED.R[k];return o===1?`<label><span>Pattern</span><button data-new="1">${n}</button></label>`:`<label><span>${n}</span>${o?`<select data-k="${k}">${o.map((x,i)=>`<option value="${i}">${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>`:r?`<input type="range" data-k="${k}" min="${r[0]}" max="${r[1]}" step="${(r[1]-r[0])/200}">`:`<input type="color" data-k="${k}">`}</label>`;};
+    const acts=[['a','Affection'],['s','Sadness'],['t','Tiredness'],['u','Suspicion'],['g','Fear'],['h','Pain']],does=[['b','Camera flash'],['k','Loose lash'],['w','Webcam reflection'],['n','React to claps']];
+    el.innerHTML=`<header><span>Eye editor</span><button class="x" data-x="1" aria-label="Close the editor">Close</button></header><main>${ED.PLACE.map(([h,r])=>`<section><h2>${h}</h2>${r.map(row).join('')}</section>`).join('')}<section><h2>Feelings</h2><div class="do">${acts.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('')}</div></section><section><h2>Reactions</h2><div class="do">${does.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('')}</div><p>The webcam and microphone stay on this computer.</p></section></main><footer><button data-r="1">Random</button><button data-z="1">Reset</button><button data-c="1">Copy link</button></footer>`;
+    el.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;edSet(k,k==='p'?+e.target.value:ED.R[k]?+e.target.value:e.target.value);});
+    el.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.x)edToggle();else if(d.new)edSet('seed',1+floor(random()*998));else if(d.r)edRandom();else if(d.z){Object.assign(ED.v,ED.D);S.keyT=[...K0];ED.goal();edIris();edSave();edShow();}else if(d.do){await FXK[d.do]();edLit();}else if(d.c){edSave();await new Promise(r=>setTimeout(r,280));let ok=true;try{await navigator.clipboard.writeText(location.href);}catch{ok=false;}b.textContent=ok?'Copied':'Copy the address';setTimeout(()=>{b.textContent='Copy link';},1800);}});
+    for(const t of ['pointerdown','pointerup','pointermove','wheel','contextmenu'])el.addEventListener(t,e=>e.stopPropagation());document.body.append(el);}
+  ED.el.hidden=!ED.open;edShow();edLit();if(ED.open)ED.el.querySelector('select').focus({preventScroll:true});}
+function edLit(){if(!ED.el)return;for(const b of ED.el.querySelectorAll('[data-do]')){const k=b.dataset.do,n={a:'affection',s:'sadness',t:'tiredness',u:'suspicion',g:'fear',h:'pain'}[k];if(n||k==='w'||k==='n')b.setAttribute('aria-pressed',n?FX.mood===n:k==='w'?!!CAM.on:!!MIC.on);}}
+addEventListener('hashchange',()=>edLoad());
+
+// ---------- feelings, reflexes, touch ----------
+// A feeling is only ever lids, blinks, pupil and gaze. Every number below is an offset from the resting eye, and all of them glide, so one feeling melts into the next.
+// u, l: upper and lower lid; sk, ls: slant (plus is higher toward the nose); c: crease; p: pupil; gap, close, hold, open: blinking; gy: looks down; slow: how lazily it follows
+const EXPR={affection:{u:-.048,l:-.088,sk:.03,p:.055,gap:1.3,close:.15,hold:.07,open:.44,slow:.45,bags:.35},
+  sadness:{u:-.092,l:-.010,sk:.19,ls:-.05,c:.015,p:.012,gap:1.15,close:.12,hold:.06,open:.34,gy:-.105,slow:.7,wet:.5,weep:1},
+  tiredness:{u:-.175,l:-.004,sk:.05,p:-.012,gap:.62,close:.18,hold:.13,open:.55,gy:-.05,slow:.8,droop:1,irr:.20,bags:1},
+  suspicion:{u:-.150,l:-.118,sk:-.15,ls:.08,c:-.035,p:-.014,gap:2.1,close:.07,hold:.02,open:.17,slow:.35,side:1},
+  fear:{u:.080,l:.016,sk:.13,c:.055,p:.050,gap:.60,close:.055,hold:.01,open:.13,dart:1,shake:.45,rush:.8},
+  pain:{u:-.200,l:-.150,sk:-.13,ls:.05,c:-.05,p:.022,gap:.60,close:.07,hold:.40,open:.36,squeeze:1,shake:1,irr:.26,wet:.7,rush:.55}};
+const EX0={u:0,l:0,sk:0,ls:0,c:0,p:0,gap:1,close:.075,hold:.025,open:.20,gy:0,slow:0,wet:0,weep:0,droop:0,irr:0,bags:0,side:0,dart:0,shake:0,rush:0,squeeze:0},EX={...EX0};
+const FX={mood:null,weepT:0,weeping:false,nod:0,nodT:6,sq:0,dx:0,dy:0,dT:0,glT:0,glance:0,
+  app:0,pt:0,pd:9,fT:0,hab:0,cur:0,kick:[0,0], // startle
+  flT:-9,le:0,red:0,glare:0,again:[],         // camera flash
+  dryK:false,dry:0,dryT:0,                    // dry eye
+  lightK:false,tapL:-9,eye:[0,0]};
+const norm3=v=>{const l=hypot(...v)||1;return v.map(x=>x/l);},wob1=(t,s)=>sin(t*1.7+s)*.5+sin(t*2.9+s*2.3)*.3+sin(t*5.3+s*3.1)*.2;
+// a point on the screen, on the plane the front of the eye lies in
+const under=()=>{const A=W/max(H,1),hh=frameH(A)*exp(-S.zoom);return [(A<1?0:-.17)+S.pan[0]+S.px*hh*A,viewY()+S.pan[1]+S.py*hh];};
+const eUJ=x=>{const u=lidU(x),b=S.blink;return cantY(x)+(F[SLOT.lid]||.425)*fUpN(u)*(1+EX.sk*(1-2*u))*(1-b)-(fLoN(u)-.150*bayJ(u))*.390*b;};
+function mood(k){FX.mood=FX.mood===k?null:k;FX.weepT=0;if(FX.weeping){FX.weeping=false;CR.up();}S.last=S.t;if(FX.mood==='pain')blink({force:true,close:.06,hold:.34,open:.40});if(FX.mood==='fear'){S.startle=1;S.arouse=1;}}
+// something came at it, or something banged. It gets used to it: every start in a row is weaker
+function flinch(k=1){if(S.t<FX.fT||S.sleep>.3&&(wake(),0))return;FX.fT=S.t+.9;const a=k*(1-.65*FX.hab);FX.hab=min(1,FX.hab+.30);S.startle=max(S.startle,a);S.arouse=max(S.arouse,.7*a);S.nextBlink=S.t+2+2*random();
+  blink({force:true,close:.042,hold:.05+.09*a,open:.20,amp:.72+.28*a});FX.kick=[(random()<.5?-1:1)*(.10+.12*random())*a,.10*a];if(a>.6)FX.again.push([S.t+.42+.1*random(),{close:.05,open:.16,amp:.8}]);}
+function approach(x,y){const n=performance.now()/1000,dt=clamp(n-FX.pt,.001,.2),A=W/max(H,1),d=hypot((x-FX.eye[0])*A,y-FX.eye[1]);if(n-FX.pt<.2&&!S.down&&!S.drag&&!FX.lightK){FX.app=max(0,FX.app*exp(-dt/.085)+FX.pd-d);if(FX.app>.80&&d<.95&&S.z<2.6){FX.app=0;flinch(1);}}else FX.app=0;FX.pt=n;FX.pd=d;}
+// a camera flash: straight from the front, so it comes back out of the pupil red before the lids can shut
+function snap_(){if(S.t-FX.flT<1.6)return;if(S.sleep>.3)wake();FX.flT=S.t;FX.glare=1;S.last=S.t;AU.shutter?.();FX.again=[[S.t+.13,{force:true,close:.055,hold:.07,open:.15}],[S.t+.50,{close:.05,hold:.03,open:.14,amp:.92}],[S.t+.84,{close:.05,hold:.02,open:.18,amp:.85}]];S.nextBlink=S.t+3;}
+// ---------- a loose lash ----------
+const LO={on:0,x:0,y:0,a:0,k:0,L:.5,w:0,s:0,gx:0,gy:0,b:0,over:0,vy:0};
+function shed1(){const o=LO;blink({force:true,close:.07,hold:.06,open:.22,then:()=>{Object.assign(o,{on:1,x:-.30+.55*random(),y:.02+.20*random(),a:(random()-.5)*1.5+(random()<.5?PI:0),k:(random()<.5?-1:1)*(.55+.55*random()),L:.46+.14*random(),w:0,s:0,over:0,vy:0,b:1,gx:S.yaw,gy:S.pit});}});S.last=S.t;}
+function driftLash(dt){const o=LO;if(!o.on)return;
+  if(!o.over){ // half of every eye movement is passed on through the film
+    o.x+=(S.yaw-o.gx)*.42;o.y+=(S.pit-o.gy)*.42;const top=eUJ(o.x)-.020,bot=edJ(o.x)+.030,closing=S.blink>o.b;
+    if(o.y>top){const d=o.y-top;o.y=top;o.x-=d*.10;o.a+=d*.55*sin(o.a*2+o.k);o.s=(.30+.55*random())*(1-.92*o.w);}else if(!closing&&o.s>0&&S.blink>.02){const up=min(max(top-o.y,0),dt*7)*o.s*(1-.85*o.w);o.y+=up;o.x-=up*.05;o.s=max(0,o.s-up*1.1);}
+    const wet=CR.act>0?max(ss(2,4.6,CR.pool),.9*ss(.05,.35,CR.I)):0;o.w=kd(o.w,wet,dt,.5);o.y-=dt*(.004+.34*o.w);o.x-=dt*.0012; // it sinks slowly, and is carried toward the nose
+    if(o.w>.35){let to=-.35;for(const e of [...CR.em.map(e=>e.x),...CR.spots])if(abs(e-o.x)<abs(to-o.x))to=e;o.x+=clamp((to-o.x)*4,-1,1)*dt*.34*o.w;o.a+=sin(S.t*1.3+o.k)*dt*.25;if(o.y<bot+.05&&abs(to-o.x)<.22&&(CR.em.length||CR.I>.2)&&S.blink<.3)o.over=.001;}
+    if(o.x<-1.02){o.x=-1.02;o.y=kd(o.y,cantY(o.x),dt,.8);}o.y=max(o.y,bot);if(S.blink<.5)o.y=min(o.y,max(top,bot));
+    S.irr=min(.42,S.irr+dt*.018);
+  }else{ // over the edge and down the cheek in a tear; once the water is gone it stays where it is
+    o.over+=dt;const e=edJ(o.x);o.vy=kd(o.vy,CR.act>0?(o.y>e-.10?.16:.20+.55*CR.I)*(.55+.45*sin(S.t*2.1+o.x*9)**2):0,dt,.25);o.y-=o.vy*dt;o.x+=.05*sin(o.y*8+o.k*3)*o.vy*dt;o.w=kd(o.w,CR.act>0?1:0,dt,2);o.a+=clamp(sin(-PI/2-o.a),-1,1)*o.vy*dt*2.2;if(o.y<-1.75||o.over>60&&(o.L-=dt*.2)<.02)o.on=0;}
+  o.gx=S.yaw;o.gy=S.pit;o.b=S.blink;}
+let mLoose=null;const loose=p=>{if(!LO.on)return;if(!mLoose){const g=[],ix=[],n=72,m=12;for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){g.push(i/n,2+j/m);if(i<n&&j<m){const a=i*(m+1)+j,b=a+m+1;ix.push(a,a+1,b,a+1,b+1,b);}}mLoose=vao([[0,2,new Float32Array(g)]],u32(ix));}p(mLoose);};
+// ---------- rubbing ----------
+const RU={on:0,arm:null,c:[0,.4],d:[0,0],v:[0,0],p:0,cl:0,wait:0,red:0,rc:[0,.35],o:[0,0]};
+function rubStart(q){RU.on=1;RU.c=[...q];RU.d=[0,0];RU.v=[0,0];S.hold=0;S.last=S.t;}
+function rubStep(dt){const r=RU;if(r.on){const q=under(),t=[q[0]-r.c[0],q[1]-r.c[1]],l=hypot(...t),m=.27;if(l>m){for(const i of [0,1]){const s=t[i]*(1-m/l);r.c[i]+=s;t[i]*=m/l;}}
+    const o=[r.c[0]+r.d[0],r.c[1]+r.d[1]];for(const i of [0,1])r.d[i]=kd(r.d[i],t[i],dt,.035);const n=[r.c[0]+r.d[0],r.c[1]+r.d[1]],mv_=hypot(n[0]-o[0],n[1]-o[1]),near=ss(1.5,.9,hypot(n[0]*.8+.1,n[1]));r.p=kd(r.p,1,dt,.07);r.cl=kd(r.cl,.985*near,dt,.075);r.wait=.16;
+    r.red=min(1,r.red+mv_*.30*near);if(mv_>0)for(const i of [0,1])r.rc[i]=kd(r.rc[i],n[i],mv_,.5);S.irr=min(.75,S.irr+mv_*.022*near);S.last=S.t;S.nextBlink=S.t+.9;
+    if(LO.on&&!LO.over&&mv_>0){LO.x+=(n[0]-o[0])*.3;LO.a+=mv_*.8;}}
+  else{r.p=kd(r.p,0,dt,.09);for(const i of [0,1]){r.v[i]+=(-r.d[i]*620-r.v[i]*26)*dt;r.d[i]+=r.v[i]*dt;if(abs(r.d[i])<1e-5&&abs(r.v[i])<1e-3)r.d[i]=r.v[i]=0;}if((r.wait-=dt)<0)r.cl=r.cl<.004?0:kd(r.cl,0,dt,.13);r.red=max(0,r.red-dt*(.012+.030*r.red));if(r.p<1e-4)r.p=0;}}
+// ---------- the window can be moved ----------
+const K0=norm3(THEME.key);
+function lightStep(dt){if(FX.lightK){const q=under(),n=[q[0]/1.06,q[1]/1.06],l=hypot(...n),m=.64;if(l>m){n[0]*=m/l;n[1]*=m/l;}const z=sqrt(1-n[0]*n[0]-n[1]*n[1]);S.keyT=norm3([2*z*n[0],2*z*n[1],max(2*z*z-1,.20)]);S.last=S.t;}
+  const a=S.key,b=S.keyT;if(abs(a[0]-b[0])+abs(a[1]-b[1])+abs(a[2]-b[2])>1e-5)S.key=norm3(a.map((v,i)=>kd(v,b[i],dt,.075)));}
+// ---------- webcam and microphone: off until asked for, nothing is kept or sent ----------
+const CAM={on:0,busy:0,v:null,s:null,c:null,x:null,tx:null,n:0,t:0,last:-1,g:null,face:null,ft:-9};
+async function camToggle(){if(CAM.busy)return;if(CAM.on){CAM.s.getTracks().forEach(t=>t.stop());CAM.on=0;CAM.n++;CAM.face=null;return;}CAM.busy=1;
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:320},height:{ideal:240},frameRate:{ideal:24},facingMode:'user'},audio:false}),v=document.createElement('video');v.muted=v.playsInline=true;v.srcObject=s;await v.play();if(!CAM.c){CAM.c=document.createElement('canvas');CAM.c.width=256;CAM.c.height=192;CAM.x=CAM.c.getContext('2d',{willReadFrequently:true});CAM.tx=tex(256,192,gl.RGBA8,0);}Object.assign(CAM,{s,v,on:1,last:-1});s.getVideoTracks()[0].onended=()=>{CAM.on=0;CAM.n++;};}catch(e){}CAM.busy=0;}
+function camStep(){const c=CAM;if(!c.on||c.v.readyState<2||c.v.currentTime===c.last||S.t-c.t<.045)return;c.t=S.t;c.last=c.v.currentTime;const vw=c.v.videoWidth||4,vh=c.v.videoHeight||3,k=min(vw/4,vh/3);c.x.drawImage(c.v,(vw-4*k)/2,(vh-3*k)/2,4*k,3*k,0,0,256,192);
+  gl.bindTexture(gl.TEXTURE_2D,c.tx.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c.c);c.n++;
+  // where something moves in front of the camera is where it looks when the pointer rests
+  if(c.n%2===0){const d=c.x.getImageData(0,0,256,192).data,g=new Float32Array(32*24);for(let y=0;y<24;y++)for(let x=0;x<32;x++){let s=0;for(let j=2;j<8;j+=4)for(let i=2;i<8;i+=4){const o=((y*8+j)*256+x*8+i)*4;s+=d[o]+d[o+1]+d[o+2];}g[y*32+x]=s/12;}
+    if(c.g){let w=0,X=0,Y=0;for(let i=0;i<768;i++){const q=max(abs(g[i]-c.g[i])-9,0);w+=q;X+=q*(i%32+.5);Y+=q*((i>>5)+.5);}if(w>140){const f=[-(X/w/16-1)*.42,-(Y/w/12-1)*.26];c.face=c.face?[mix(c.face[0],f[0],.25),mix(c.face[1],f[1],.25)]:f;c.ft=S.t;}}c.g=g;}}
+const MIC={on:0,busy:0,s:null,a:null,b:null,ctx:null,avg:.02,lev:0};
+async function micToggle(){if(MIC.busy)return;if(MIC.on){MIC.s.getTracks().forEach(t=>t.stop());MIC.ctx.close();MIC.on=0;return;}MIC.busy=1;
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false},video:false}),c=new (self.AudioContext||self.webkitAudioContext)(),a=c.createAnalyser();a.fftSize=1024;c.createMediaStreamSource(s).connect(a);await c.resume();Object.assign(MIC,{on:1,s,ctx:c,a,b:new Float32Array(1024),avg:.05,lev:0});}catch(e){}MIC.busy=0;}
+function micStep(dt){if(!MIC.on)return;MIC.a.getFloatTimeDomainData(MIC.b);let p=0;for(const v of MIC.b)p=max(p,abs(v));if(p>.16&&p>MIC.avg*3.6)flinch(clamp(.55+p,.6,1));MIC.avg=kd(MIC.avg,p,dt,p>MIC.avg?.9:1.6);MIC.lev=kd(MIC.lev,p,dt,.2);}
+// ---------- all of it, once per step ----------
+function fxStep(dt){
+  const now=S.t,E=FX.mood?EXPR[FX.mood]:EX0;for(const k in EX0)EX[k]=kd(EX[k],E[k]??EX0[k],dt,E[k]===undefined?.55:k==='u'||k==='l'?.42:.60);
+  FX.hab=kd(FX.hab,0,dt,7);FX.cur=kd(FX.cur,S.inside&&now-S.last<1.2&&S.speed>.01&&S.speed<.9&&FX.pd<.95?1:0,dt,1.1);
+  for(const i of [0,1])FX.kick[i]=kd(FX.kick[i],0,dt,.16);
+  while(FX.again.length&&FX.again[0][0]<=now)blink(FX.again.shift()[1]);
+  // fear: the eyes dart. suspicion: a look away and back
+  if(EX.dart>.05&&now>FX.dT){FX.dT=now+.16+.75*random()**2;FX.dx=(random()-.5)*.26*EX.dart;FX.dy=(random()-.5)*.13*EX.dart;}else if(EX.dart<=.05)FX.dx=FX.dy=0;
+  if(EX.side>.3&&now>FX.glT){FX.glance=FX.glance?0:(random()<.5?-1:1)*(.22+.16*random());FX.glT=now+(FX.glance?.7+.7*random():2.5+4*random());}else if(EX.side<=.3)FX.glance=0;
+  // tiredness: the lids sink, and sink, and are pulled up again
+  if(EX.droop>.4){if((FX.nodT-=dt)<0){const t=-FX.nodT;FX.nod=t<2.3?.86*ss(0,2.3,t)**1.4:t<2.5?.86:.86*(1-ss(2.5,2.74,t));if(t>2.74){FX.nodT=4+6*random();FX.nod=0;S.startle=max(S.startle,.35);}}}else{FX.nod=kd(FX.nod,0,dt,.15);FX.nodT=max(FX.nodT,3);}
+  FX.sq=EX.squeeze*ss(-.05,.55,wob1(now*1.15,2.1));
+  // sadness: after a while the brim fills, runs over for a few seconds, and it catches itself again
+  if(EX.weep>.6){FX.weepT+=dt;if(!FX.weeping&&FX.weepT>4.5&&!CR.hold){FX.weeping=true;CR.down();}if(FX.weeping&&FX.weepT>11){FX.weeping=false;CR.up();FX.weepT=-3-4*random();}}
+  // flash
+  const f=now-FX.flT;FX.le=f<.050?1:f<.6?exp(-(f-.050)/.040):0;FX.red=f<.085?1:f<.9?exp(-(f-.085)/.075):0;if(FX.red<.004)FX.red=0;FX.glare=kd(FX.glare,0,dt,1.5);
+  // lids held open: the film thins, breaks, and stings; in the end they shut whether you like it or not
+  if(FX.dryK){FX.dryT+=dt;S.nextBlink=max(S.nextBlink,now+.5);if(!S.bl)FX.dry=min(1.3,FX.dry+dt*(.050+.030*FX.dry));S.irr=min(.9,S.irr+dt*.045*FX.dry);if(FX.dry>=1.3)dryEnd();}
+  edGlide(dt);rubStep(dt);lightStep(dt);driftLash(dt);camStep();micStep(dt);}
+function dryEnd(){if(!FX.dryK)return;FX.dryK=false;const d=min(FX.dry,1);S.last=S.t;blink({force:true,close:.085,hold:.06+.30*d,open:.34,amp:1,then:()=>{FX.dry=0;S.film=1;}});if(d>.35){FX.again=[[S.t+.95+.3*d,{close:.06,hold:.05,open:.20}],[S.t+1.5+.3*d,{close:.06,hold:.03,open:.20}]];CR.fill=max(CR.fill||0,1.4*d);}S.nextBlink=S.t+3.4;}
+function fxPut(){const h=RU,q=[0,.03,.9],w=F[3]*q[0]+F[7]*q[1]+F[11]*q[2]+F[15];FX.eye=[(F[0]*q[0]+F[4]*q[1]+F[8]*q[2]+F[12])/w,(F[1]*q[0]+F[5]*q[1]+F[9]*q[2]+F[13])/w];
+  const l=hypot(S.key[0],S.key[2]),dp=Math.asin(K0[1])-Math.asin(S.key[1]);put('ro',S.key[2]/l,S.key[0]/l,cos(dp),sin(dp));
+  put('ex',EX.sk,EX.ls,EX.bags*.5+(ED.v.age||0)*.9,0);put('fx',FX.red,ss(.10,1.05,FX.dry)*(1-ss(.5,.9,S.blink)*0),3.7,max(EX.squeeze*.55+.45*FX.sq,ss(.985,1,S.blink)*(S.bl&&S.bl.hold>.2?.7:0)));
+  put('rub',h.c[0],h.c[1],h.d[0],h.d[1]);put('ru2',h.p,ss(0,1,h.red),h.rc[0],h.rc[1]);put('la',LO.x,LO.y,LO.a,LO.L);put('lb',LO.k,LO.on,LO.w,0);F.set(ED.u,SLOT.ed);}
+
 // ---------- programs ----------
 const P={
   skin:prog(VS_SKIN,LIGHT+FS_SKIN),floor:prog(VS_FLOOR,'#define FLOOR\n'+LIGHT+FS_GLOBE),lash:prog(VS_LASH,LIGHT+FS_LASH),globe:prog(VS_GLOBE,LIGHT+FS_GLOBE),
@@ -2053,16 +2246,18 @@ addEventListener('resize',resize);
 const S={t:0,frame:0,yaw:0,pit:0,sac:null,lastSac:0,micro:0,mx:0,my:0,drift:[0,0],
   pupil:.17,pv:0,light:.3,hold:0,irr:.06,wet:.15,startle:0,squint:0,sleep:0,arouse:0,beat:0,beatT:0,
   zoom:0,zoomT:0,z:1,zm:0,dive:0,fc:[0,0],fB:3.6,qc:[0,0],retA:0,ret:0,rb:[0,0,1,1],rpx:1,flow:1,fclk:0,f0:null,dragP:null,mvd:0,panning:0,dt:.016,orbit:[0,0],orbitT:[0,0],cam:[0,0],blink:1,bl:null,nextBlink:3,lag:0,lagV:0,pb:1,boot:0,awake:false,glitch:0,spin:0,spinV:0,
-  px:.12,py:-.08,sx:0,sy:0,down:0,downT:0,drag:null,last:-99,speed:0,idleTo:0,idle:[0,0],inside:true,preset:0,change:null,cur:[0,0,2.4],pan:[0,0],focus:.86,focusT:.86,mv:null,lamp:0,flash:0,lag2:[],still:0,stare:0};
-const blink=(o={})=>{if(S.bl&&!o.force)return;S.bl={t:0,close:o.close||.075,hold:o.hold||.025,open:o.open||.20,amp:o.amp||1,then:o.then,from:S.blink};AU.blink();};
+  px:.12,py:-.08,sx:0,sy:0,down:0,downT:0,drag:null,last:-99,speed:0,idleTo:0,idle:[0,0],inside:true,preset:0,change:null,cur:[0,0,2.4],pan:[0,0],focus:.86,focusT:.86,mv:null,lamp:0,flash:0,lag2:[],still:0,stare:0,key:norm(THEME.key),keyT:norm(THEME.key)};
+const blink=(o={})=>{if(S.bl&&!o.force)return;S.bl={t:0,close:o.close||EX.close,hold:o.hold||EX.hold,open:o.open||EX.open,amp:o.amp||1,then:o.then,from:S.blink};AU.blink();};
 
 // ---------- eye movements ----------
 function moveGaze(dt){
   const now=S.t,act=now-S.last<5&&S.inside,near=ss(2,5.5,S.z),small=1/(1+(S.z-1)*.25);let ty,tp;
   if(act){ty=atan2(S.cur[0],2.75);tp=atan2(S.cur[1],2.75);}
+  else if(CAM.face&&now-CAM.ft<6){[ty,tp]=CAM.face;}
   else if(calm){ty=tp=0;}
   else{if(now>S.idleTo){S.idleTo=now+.35+2.6*random()**2;if(random()<.28)S.idle=[atan2(S.cur[0],2.75),atan2(S.cur[1],2.75)];else S.idle=[(random()-.5)*.95,(random()-.55)*.42];}
     [ty,tp]=S.idle;}
+  ty+=FX.dx+FX.glance+FX.kick[0];tp+=FX.dy+FX.kick[1]+EX.gy*(1-.5*S.hold);
   ty=mix(clamp(ty,-.62,.62),S.yaw,near);tp=mix(clamp(tp,-.36,.36),S.pit,near);
   if(THEME.starts&&S.stare>.01){ty*=1-S.stare;tp*=1-S.stare;}
   if(S.sleep>.6){ty=sin(now*2.1)*.25*(sin(now*.7)>.2?1:.1);tp=-.10+.08*sin(now*1.7);}
@@ -2072,40 +2267,40 @@ function moveGaze(dt){
   else{
     if(e>.085&&now-S.lastSac>.07){S.sac={a:[S.yaw,S.pit],b:[S.yaw+ey*.97,S.pit+ep*.97],p:0,d:.022+.135*e};AU.move(e);
       if(!THEME.blinkGap&&e>.38&&random()<.45&&now>S.boot+2)blink({close:.06,open:.15,amp:.9});}
-    else{const k=1-exp(-dt/.070);S.yaw+=ey*k;S.pit+=ep*k;}
+    else{const k=1-exp(-dt/(.070*(1+5*EX.slow)));S.yaw+=ey*k;S.pit+=ep*k;}
     // fixation is never still: tremor, drift, microsaccades
     if(now>S.micro){S.micro=now+.35+random()*1.1;const q=(calm?.3:1)*small*(1+2.2*CR.I);S.mx=(random()-.5)*.018*q;S.my=(random()-.5)*.012*q;}
   }
   const k=1-exp(-dt/.012);S.drift[0]+=(S.mx+small*(.0022*sin(now*3.1)+.0006*sin(now*170))-S.drift[0])*k;S.drift[1]+=(S.my+small*(.0018*sin(now*2.3+1)+.0006*sin(now*190))-S.drift[1])*k;
 }
 function moveLids(dt){
-  if(S.z>4.5)S.nextBlink=max(S.nextBlink,S.t+1.2);if(S.awake&&!S.bl&&S.t>S.nextBlink&&S.sleep<.5){S.nextBlink=S.t+(THEME.blinkGap?THEME.blinkGap():(1.8+random()*5.2)*(1-.55*S.irr));if(!(S.stare>.1))blink(THEME.blinkOpt||{});if(!THEME.blinkGap&&random()<.14)S.nextBlink=S.t+.38;}
+  if(S.z>4.5)S.nextBlink=max(S.nextBlink,S.t+1.2);if(S.awake&&!S.bl&&S.t>S.nextBlink&&S.sleep<.5){S.nextBlink=S.t+(THEME.blinkGap?THEME.blinkGap():(1.8+random()*5.2)*(1-.55*S.irr)*EX.gap*(LO.on&&!LO.over?.42:1)*(1+.4*FX.cur));if(!(S.stare>.1))blink(THEME.blinkOpt||{});if(!THEME.blinkGap&&random()<.14)S.nextBlink=S.t+.38;}
   let b=0;const rest=ss(.25,1,S.sleep);
   if(S.bl){const q=S.bl;q.t+=dt;let t=q.t;
     if(t<q.close){let u=t/q.close;if(THEME.hitch)u=u<.5?u*1.24:u<.70?.62:.62+(u-.70)*1.267;b=mix(q.from,q.amp,u*u*(3-2*u));}
     else{if(q.then){const f=q.then;q.then=null;f();}
       t-=q.close;if(t<q.hold)b=q.amp;else{t=(t-q.hold)/q.open;if(t>=1){S.bl=null;b=0;}else{if(THEME.hitch)t=t<.42?t*.9:t<.55?.378:.378+(t-.55)*1.382;const u=1-t;b=q.amp*u*u*(1+.6*t);}}}}
   if(!S.awake)b=1;
-  S.blink=max(b,rest);
+  S.blink=max(b,rest,RU.cl,FX.nod*(1-S.stare));
   const v=(S.blink-S.pb)/max(dt,1e-4);S.pb=S.blink;S.lagV+=(-S.lag*420-S.lagV*24+clamp(v,-16,16)*9)*dt;S.lag=clamp(S.lag+S.lagV*dt,-.5,.5);
 }
 const kd=(a,b,dt,t)=>a+(b-a)*(1-exp(-dt/t));
 function moveBody(dt){
-  const act=S.t-S.last,slow=dt/(1+max(S.z-3,0)*.5),far=S.z<3;S.stare=clamp(S.stare+(THEME.starts&&act>8?dt*.16:-dt*1.6),0,1);THEME.tick?.(S,dt);
-  S.hold=kd(S.hold,S.down&&!S.drag&&S.t-S.downT>.13?1:0,dt,S.down?.16:.30);
+  const act=S.t-S.last,slow=dt/(1+max(S.z-3,0)*.5),far=S.z<3;fxStep(dt);S.stare=clamp(S.stare+(THEME.starts&&act>8?dt*.16:-dt*1.6),0,1);THEME.tick?.(S,dt);
+  S.hold=kd(S.hold,S.down&&!S.drag&&!RU.on&&S.t-S.downT>.13?1:0,dt,S.down?.16:.30);
   S.sleep=act>45&&far&&!THEME.starts?min(1,S.sleep+dt*.14):max(0,S.sleep-dt*2.2);
   S.startle=kd(S.startle,0,dt,.55);S.glitch=kd(S.glitch,0,dt,.16);
-  S.irr=clamp(S.irr+(S.hold*.055-(S.irr>.06?(CR.act>0?.004:.013):0))*slow,.04,1);S.wet=kd(S.wet,.15+.85*S.irr,slow,2.5);
-  S.speed=kd(S.speed,0,dt,.25);S.arouse=kd(S.arouse,clamp(S.speed*.25,0,1),dt,.8);
-  S.squint=kd(S.squint,.75*S.hold+.25*S.irr+.62*CR.I,far?dt:0,.12);
+  S.irr=clamp(S.irr+(S.hold*.055+(S.irr<EX.irr?.09:0)+(S.irr<ED.v.red?.12:0)-(S.irr>max(.06,EX.irr,ED.v.red)?(CR.act>0?.004:.013):0))*slow,.04,1);S.wet=kd(S.wet,min(1,.15+.85*S.irr+EX.wet*.6)*(1-.7*min(FX.dry,1)),slow,2.5);
+  S.speed=kd(S.speed,0,dt,.25);S.arouse=kd(S.arouse,clamp(S.speed*.25+EX.rush,0,1),dt,.8);
+  S.squint=kd(S.squint,.75*S.hold+.25*S.irr+.62*CR.I+.55*FX.glare+.5*FX.sq,far?dt:0,.12);
   // light reflex: quick to close, slow to open, never quite steady
   const cd=hypot(S.cur[0]-sin(S.yaw),S.cur[1]-sin(S.pit)),near=exp(-cd*cd*2.2);
   S.flash=kd(S.flash,0,dt,.55);S.lamp=kd(S.lamp,max(S.hold,S.flash),dt,.07);
-  S.lag2.push([S.t,THEME.clickLight?S.lamp:S.hold]);while(S.lag2.length>2&&S.lag2[1][0]<S.t-.2)S.lag2.shift();
+  S.lag2.push([S.t,max(S.lamp,1.25*FX.glare)]);while(S.lag2.length>2&&S.lag2[1][0]<S.t-.2)S.lag2.shift();
   const L=clamp(.34+(THEME.clickLight?.10:.26)*near+1.0*S.lag2[0][1]-.30*S.arouse-.20*S.startle-.35*ss(.3,.8,S.zm),0,1);
   S.light=kd(S.light,L,dt,L>S.light?.16:.85);
   cryBody(dt);
-  const hip=.006*sin(S.t*1.27)+.005*sin(S.t*2.31+1)+.003*sin(S.t*4.7),tg=mix(.315,THEME.minPupil||.082,Math.pow(S.light,.72))+hip+.006*S.beat,hold=ss(4,8,S.z);
+  const hip=.006*sin(S.t*1.27)+.005*sin(S.t*2.31+1)+.003*sin(S.t*4.7),tg=mix(.315,THEME.minPupil||.082,Math.pow(S.light,.72))+hip*(1+1.6*EX.droop)+.006*S.beat+(EX.p+.020*FX.cur+ED.v.pupil)*(1-.8*min(1,FX.glare*1.4)),hold=ss(4,8,S.z);
   S.pv+=((tg-S.pupil)*95*(1-hold)-S.pv*(17+60*hold))*dt;S.pupil=clamp(S.pupil+S.pv*dt,.07,.34);
   const bpm=THEME.bpm?THEME.bpm(S):58+46*S.irr+24*S.arouse+34*S.hold;S.beatT+=dt*bpm/60;if(S.beatT>=1){S.beatT-=1;AU.beat();}
   const p=S.beatT;S.beat=exp(-p*p*160)+.55*exp(-((p-.24)**2)*190);
@@ -2148,17 +2343,17 @@ function setup(){
   F.set(mul(persp(tx,ty,3,14),V),0);
   // cursor light sits exactly under the pointer, in front of the eye
   const dz=mix(1.65,1.25,zk),k=(D-dz)*1,cx=S.sx*tx*k,cy=S.sy*ty*k,cur=[0,1,2].map(i=>e[i]+f[i]*k+r[i]*cx+u[i]*cy);
-  S.cur=cur;const L=THEME.light?THEME.light(S,cur):cur;
-  const kdv=norm(THEME.key),kc=[-.15,0,.55];F.set(mul(ortho(2.6,1,9),view(kc.map((c,i)=>c+kdv[i]*5),kc,[0,1,0])),16);
+  S.cur=cur;const L=FX.le>.003?[e[0]+.42,e[1]+.34,6.0]:cur;
+  const kdv=S.key,kc=[-.15,0,.55];F.set(mul(ortho(2.6,1,9),view(kc.map((c,i)=>c+kdv[i]*5),kc,[0,1,0])),16);
   F.set(mul(persp(1.55,1.55,.25,7),view(L,[L[0]*.30-.05,L[1]*.30,.35],[0,1,0])),32);
   const X=norm(cross([0,1,0],g)),Y=cross(g,X);F.set([...X,0,...Y,0,...g,0,0,0,0,1],48);
   put('cam',...e,S.t);put('camR',...r,tx);put('camU',...u,ty);
   put('camF',...f,S.focus);
-  S.eye=[X,Y,g];S.ray={e,f,r,u,tx,ty};const wide=(S.startle*.10-S.squint*.15);
-  put('lid',.425+(S.pit>0?.42:.60)*S.pit+wide,.505-.20*S.pit-S.squint*.13+S.startle*.03+CR.quiv,S.blink,.06*S.pit-.02*S.squint);
+  S.eye=[X,Y,g];S.ray={e,f,r,u,tx,ty};const shake=EX.shake*(.0035*sin(S.t*47)+.003*sin(S.t*71+1))+.004*min(FX.dry,1)**2*sin(S.t*53),wide=S.startle*.10-S.squint*.15+EX.u+.018*FX.cur+(FX.dryK?.045*ss(0,.25,FX.dryT):0)+shake-(ED.v.age||0)*.045;
+  put('lid',max(.07,.425+(S.pit>0?.42:.60)*S.pit+wide),max(.20,.505-.20*S.pit-S.squint*.13+S.startle*.03+CR.quiv+EX.l-.03*FX.sq+shake*.6),S.blink,.06*S.pit-.02*S.squint+EX.c);fxPut();
   put('gaze',...g,S.lag);
   put('key',...kdv,THEME.keyI(S));put('keyC',...THEME.keyC(S),S.glitch);
-  put('cur',...L,THEME.curI(S)*mix(1,.55,zk));put('curC',...THEME.curC(S),S.hold);
+  put('cur',...L,FX.le>.003?165*FX.le:THEME.curI(S)*mix(1,.55,zk));put('curC',...(FX.le>.003?[1,.965,.93]:THEME.curC(S)),S.hold);
   put('pup',S.pupil,ss(.05,1,S.irr),S.wet,S.retA*(1+.5*S.hold));
   put('misc',S.zm,S.beat,S.film||0,S.frame%1024);
   put('res',RT.w,RT.h,(RT.h/1440)*THEME.dof*Math.pow(min(z,12),.72)*Math.pow(max(z/12,1),.60),S.boot);
@@ -2187,7 +2382,7 @@ function eyeBox(){ // which part of the white is on screen, in the units its ves
 function inside(dt){
   if(RI.w!==RT.w||RI.h!==RT.h){for(const f of [RI.p,RI.c])if(f){gl.deleteTexture(f.c[0].t);gl.deleteFramebuffer(f.f);}Object.assign(RI,{w:RT.w,h:RT.h,p:fbo([tex(RT.w,RT.h,gl.RGBA16F)]),c:fbo([tex(RT.w,RT.h,gl.RGBA8)])});}
   T.eye.tFu=RI.p.c[0];T.eye.tCl=RI.c.c[0];put('bv',0,S.fclk,0,TR_.on?1:0);if(S.blink>.99)return;
-  if(S.retA>.001){const b={x:S.rb[0],y:S.rb[1],hx:S.rb[2],hy:S.rb[3]},w=min(RT.w,Math.ceil(2*b.hx/S.rpx)),h=min(RT.h,Math.ceil(2*b.hy/S.rpx)),px=2*b.hx/w,hv=max(b.hx,b.hy*1.2),l=atRet(S.sx,S.sy)||[b.x,b.y],lamp=[l[0],l[1],hv*.42,.80+1.1*S.lamp];
+  if(S.retA>.001||FX.red>0){const b={x:S.rb[0],y:S.rb[1],hx:S.rb[2],hy:S.rb[3]},w=min(RT.w,Math.ceil(2*b.hx/S.rpx)),h=min(RT.h,Math.ceil(2*b.hy/S.rpx)),px=2*b.hx/w,hv=max(b.hx,b.hy*1.2),l=atRet(S.sx,S.sy)||[b.x,b.y],lamp=[l[0],l[1],hv*.42,.80+1.1*S.lamp];
     const lod=drawCells(T.ret,b,px,{f:RI.c,w,h},dt,lamp);put('bv',lod,S.fclk,0,TR_.on?1:0);put('rb',b.x,b.y,1/b.hx,1/b.hy);put('rs',w/RT.w,h/RT.h,0,0);put('lf',...lamp);pushFrame();
     gl.disable(gl.DEPTH_TEST);into(RI.p);gl.viewport(0,0,w,h);use(P.ret,{...T.ret,tPT:T.ret.t,tCl:RI.c.c[0],uBx:[b.x,b.y,b.hx,b.hy],uPx:[px,S.sx*hv*.030,S.sy*hv*.030,1]});quad();}
   if(S.ret<=.02&&S.z>20){const b=eyeBox(),px=2*b?.hx/RT.w;if(b){const lod=drawCells(T.white,b,px,{f:RI.c,w:RT.w,h:RT.h},dt,null);put('cb',b.x,b.y,1/b.hx,1/b.hy);put('bv',F[SLOT.bv],S.fclk,lod,TR_.on?1:0);}}}
@@ -2197,15 +2392,16 @@ function render(){
   if(S.inP&&S.z>12&&S.retA>.9995&&S.blink<.01){gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);S.focusT=S.focus=.86;pass(P.deep,RT.m,{tFu:T.eye.tFu});finish(pass);return;}
   gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.depthMask(true);
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
-  const pose=[F[SLOT.lid],F[SLOT.lid+1],F[SLOT.lid+2]*1.5,F[SLOT.lid+3],F[SLOT.gaze]*.6,F[SLOT.gaze+1]*.6,S.lag*.2,scale];
-  for(const [f,i] of [[fK,1],[fC,2]]){if(!moved(i,i===1?pose:[...pose,F[SLOT.cur]*.4,F[SLOT.cur+1]*.4,F[SLOT.cur+2]*.4],.0035))continue;into(f);gl.clear(gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.sSkin,{uPass:i,...T.sskin});draw(mLash,P.sLash,{uPass:i},mLash.count);THEME.cast?.(i);
+  const pose=[F[SLOT.lid],F[SLOT.lid+1],F[SLOT.lid+2]*1.5,F[SLOT.lid+3],F[SLOT.gaze]*.6,F[SLOT.gaze+1]*.6,S.lag*.2,scale,S.key[0],S.key[1],EX.sk,EX.ls,RU.d[0],RU.d[1],RU.p*.1,LO.on?LO.x:9,LO.on?LO.y:9,LO.a,...ED.pose];
+  for(const [f,i] of [[fK,1],[fC,2]]){if(!moved(i,i===1?pose:[...pose,F[SLOT.cur]*.4,F[SLOT.cur+1]*.4,F[SLOT.cur+2]*.4],.0035))continue;into(f);gl.clear(gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.sSkin,{uPass:i,...T.sskin});draw(mLash,P.sLash,{uPass:i},mLash.count);loose(m=>draw(m,P.sLoose,{uPass:i}));
     const c=i===1?cK:cC;gl.disable(gl.DEPTH_TEST);into(c.fa);use(P.smin,{tS:i===1?shK:shC,uN:[512,512]});quad();into(c.fb);use(P.smin,{tS:c.a,uN:[128,128]});quad();gl.enable(gl.DEPTH_TEST);}
   gl.disable(gl.POLYGON_OFFSET_FILL);
   // what the cornea sees: the same lids and lashes, from its own apex
-  if(moved(3,pose,.005)){into(T.mirF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);draw(mSkinLo,P.mSkin,{uMV:S.mv});draw(mLash,P.mLash,{uPass:3,uMV:S.mv},mLash.count);mips(T.mir);}
+  if(moved(3,[...pose,CAM.n],.005)){into(T.mirF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(CAM.on&&CAM.n){gl.disable(gl.DEPTH_TEST);use(P.mcam,{tS:CAM.tx,uK:[.88,.66,CAM.gain??7,.02]});quad();gl.enable(gl.DEPTH_TEST);}draw(mSkinLo,P.mSkin,{uMV:S.mv});draw(mLash,P.mLash,{uPass:3,uMV:S.mv},mLash.count);mips(T.mir);}
   gl.clearColor(0,0,0,0);into(RT.ms);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const L={uPass:0,tSK:shK,tSC:shC,tSKm:cK.b,tSCm:cC.b,tEnv:T.env,tMir:T.mir};
   const hi=S.z>1.8;draw(hi?mSkinHi:mSkinMid,P.skin,{...L,...T.skin,uDm:DM()});{const m=S.z>5?mLashHi:mLashMid,f=S.z>8?mFuzzHi:mFuzz,K={...L,...T.skin,uDm:DM()};if(S.z>7&&nearLash()){const q=mNear,r=q.n-NEAR;draw(q.lx,P.lash,L,NEAR);draw(q.lr,P.lash,L,r);draw(q.sx,P.sleeve,K,NEAR);draw(q.sr,P.sleeve,K,r);}else{draw(m,P.lash,L,m.count);if(S.z>1.8||Q.hq){const s=S.z>2.6?mSleeve:mSleeveLo;draw(s,P.sleeve,K,s.count);}}draw(f,P.fuzz,{...L,...T.skin,uDm:DM()},f.count);if(S.blink<.6)draw(mChair,P.chair,{...L,...T.skin,uDm:DM()},mChair.count);}
+  loose(m=>draw(m,P.loose,L));
   if(S.blink<.995){draw(mGlobe,P.globe,{...L,...T.eye});draw(hi?mFloorHi:mFloorMid,P.floor,{...L,...T.eye});}
   gl.disable(gl.DEPTH_TEST);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,RT.ms.f);for(const [k,t] of [[0,RT.s],[1,RT.df]]){gl.readBuffer(gl.COLOR_ATTACHMENT0+k);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,t.f);gl.blitFramebuffer(0,0,RT.w,RT.h,0,0,RT.w,RT.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);}gl.readBuffer(gl.COLOR_ATTACHMENT0);
@@ -2256,22 +2452,26 @@ function toggleStats(){if(box){box.remove();box=null;return;}box=document.create
 // ---------- input: everything happens on the eye itself ----------
 let hideT=0;
 function point(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=1-(e.clientY-r.top)/r.height*2;
-  const d=hypot(x-S.px,y-S.py);S.speed=min(6,S.speed+d*2.2);if(S.sleep>.3)wake();
-  if(S.down&&S.z>1.4&&!S.drag){S.mvd+=d;if(S.mvd>.012||S.panning){S.panning=1;const q=S.dragP||[0,0];S.dragP=[q[0]+x-S.px,q[1]+y-S.py];S.hold=0;S.downT=S.t;}}
+  const d=hypot(x-S.px,y-S.py);S.speed=min(6,S.speed+d*2.2);if(S.sleep>.3)wake();approach(x,y);
+  if(S.down&&!RU.on&&RU.arm&&hypot(x-RU.arm[2],y-RU.arm[3])>.018)rubStart(RU.arm);
+  if(S.down&&S.z>1.4&&!S.drag&&!RU.on){S.mvd+=d;if(S.mvd>.012||S.panning){S.panning=1;const q=S.dragP||[0,0];S.dragP=[q[0]+x-S.px,q[1]+y-S.py];S.hold=0;S.downT=S.t;}}
   if(S.drag){S.orbitT[0]=clamp(S.orbitT[0]-(x-S.px)*1.1,-.75,.75);S.orbitT[1]=clamp(S.orbitT[1]-(y-S.py)*.7,-.42,.42);}
   S.px=x;S.py=y;S.last=S.t;S.inside=true;}
 function wake(){S.sleep=min(S.sleep,.24);S.startle=1;S.last=S.t;S.glitch=1;}
-const next=n=>{if(S.change!==null)return;S.change=n;blink({force:true,close:.085,hold:.16,open:.30,then:()=>{S.preset=((n%THEME.presets)+THEME.presets)%THEME.presets;THEME.iris(S.preset,random()*1000);S.change=null;S.startle=.7;S.glitch=1;AU.change();}});};
+const next=n=>{if(S.change!==null)return;S.change=n;blink({force:true,close:.085,hold:.16,open:.30,then:()=>{S.preset=((n%THEME.presets)+THEME.presets)%THEME.presets;Object.assign(ED.v,{p:S.preset,seed:1+floor(random()*998),outer:'',inner:'',ring:ED.D.ring});THEME.iris(S.preset,ED.v.seed*3.17);edSave();edShow();S.change=null;S.startle=.7;S.glitch=1;AU.change();}});};
 const ptr=new Map();let pinch=0,tap=0;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{AU.start();ptr.set(e.pointerId,e);try{cv.setPointerCapture(e.pointerId);}catch{}point(e);
+  if(ptr.size===3){S.down=0;edToggle();return;}
   if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=hypot(a.clientX-b.clientX,a.clientY-b.clientY);S.down=0;return;}
   if(e.button===2||e.button===1||e.shiftKey){S.drag=1;e.preventDefault();return;}
-  S.down=1;S.downT=S.t;S.mvd=0;S.panning=0;S.dive=0;});
+  S.down=1;S.downT=S.t;S.mvd=0;S.panning=0;S.dive=0;
+  // on the skin round the eye, pressing and dragging is a finger; R makes it one anywhere
+  const q=under(),out=q[1]>eUJ(q[0])+.03||q[1]<edJ(q[0])-.03||q[0]<-1.5||q[0]>1.1;RU.arm=S.rubK||S.z<=1.4&&out&&abs(q[0]+.1)<1.75&&abs(q[1])<1.0?[...q,S.px,S.py]:null;if(S.rubK)rubStart(q);});
 addEventListener('pointermove',e=>{if(ptr.has(e.pointerId))ptr.set(e.pointerId,e);
   if(ptr.size===2){const [a,b]=[...ptr.values()],d=hypot(a.clientX-b.clientX,a.clientY-b.clientY);S.zoomT=clamp(S.zoomT+(d-pinch)*.0085,0,LZ);S.dive=0;pinch=d;const c=[(a.clientX+b.clientX)/2/innerWidth*2,-(a.clientY+b.clientY)/2/innerHeight*2];if(S.pc)S.dragP=[c[0]-S.pc[0],c[1]-S.pc[1]];S.pc=c;S.px=c[0]-1;S.py=c[1]+1;S.last=S.t;return;}
   point(e);},{passive:true});
-const lift=e=>{ptr.delete(e.pointerId);S.pc=null;S.drag=null;if(!S.down)return;S.down=0;if(S.panning){S.panning=0;return;}
+const lift=e=>{ptr.delete(e.pointerId);S.pc=null;S.drag=null;if(!S.down)return;S.down=0;RU.arm=null;if(RU.on){RU.on=0;return;}if(S.panning){S.panning=0;return;}
   if(S.t-S.downT<.22&&e.type==='pointerup'){ // a poke
     if(S.t-tap<.33){tap=-9;next(S.preset+1);return;}tap=S.t;
     if(THEME.click){THEME.click();return;}
@@ -2280,12 +2480,16 @@ const lift=e=>{ptr.delete(e.pointerId);S.pc=null;S.drag=null;if(!S.down)return;S
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 document.addEventListener('pointerleave',()=>{S.inside=false;S.idleTo=S.t+.9;S.idle=[atan2(S.cur[0]*1.3,2.75),atan2(S.cur[1]*1.3,2.75)];});
 cv.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaMode===1?28:1;S.zoomT=clamp(S.zoomT-e.deltaY*k*.0021,0,LZ);S.dive=0;S.last=S.t;},{passive:false});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c'){if(e.ctrlKey||e.metaKey||e.altKey)return;if(!e.repeat)CR.down();S.last=S.t;AU.start();return;}S.last=S.t;AU.start();
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.target.closest?.('.ed')&&!/^[a-z]$/.test(k)||/^(text|search)$/.test(e.target.type||''))return;if(k==='c'){if(e.ctrlKey||e.metaKey||e.altKey)return;if(!e.repeat)CR.down();S.last=S.t;AU.start();return;}S.last=S.t;AU.start();
+  if(!(e.ctrlKey||e.metaKey||e.altKey)&&FXK[k]){if(!e.repeat){const q=FXK[k]();if(ED.el)Promise.resolve(q).then(edLit);}return;}
   if(k===' '){e.preventDefault();blink({hold:.12});}else if(k==='f'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});}
   else if(k==='z'){S.dive=S.dive?0:S.zoomT>LZ-.05?-1:1;}else if(k==='x'){S.dive=S.dive?0:-1;}else if(k==='arrowup'||k==='arrowdown'){e.preventDefault();S.dive=0;S.zoomT=clamp(S.zoomT+(k==='arrowup'?.28:-.28),0,LZ);}
   else if(k==='m')AU.mute();else if(k==='p')toggleStats();else if(k==='+'||k==='=')nudge(1);else if(k==='-'||k==='_')nudge(-1);else if(k==='0')nudge(0);else if(k>='1'&&k<='9')next(+k-1);});
 
-addEventListener('keyup',e=>{if(e.key.toLowerCase()==='c')CR.up();});addEventListener('blur',()=>CR.up());document.addEventListener('visibilitychange',()=>{if(document.hidden)CR.up();});
+const FXK={a:()=>mood('affection'),s:()=>mood('sadness'),t:()=>mood('tiredness'),u:()=>mood('suspicion'),g:()=>mood('fear'),h:()=>mood('pain'),b:snap_,k:shed1,w:camToggle,n:micToggle,e:()=>edToggle(),r:()=>{S.rubK=1;},
+  d:()=>{if(!FX.dryK){FX.dryK=true;FX.dryT=0;if(S.sleep>.3)wake();}},l:()=>{FX.lightK=true;if(S.t-FX.tapL<.35){S.keyT=[...K0];FX.lightK=false;FX.tapL=-9;}else FX.tapL=S.t;}};
+const drop=k=>{if(k==='c'||!k)CR.up();if(k==='d'||!k)dryEnd();if(k==='l'||!k){if(FX.lightK&&k)edSave();FX.lightK=false;}if(k==='r'||!k)S.rubK=0;if(!k&&RU.on)RU.on=0;};
+addEventListener('keyup',e=>drop(e.key.toLowerCase()));addEventListener('blur',()=>drop());document.addEventListener('visibilitychange',()=>{if(document.hidden)drop();});
 // ---------- boot ----------
 // wait until the card has finished what it was given, so loading never freezes the browser
 const idle=async()=>{const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();for(let i=0;i<900;i++){await new Promise(r=>setTimeout(r,4));if(gl.clientWaitSync(f,0,0)!==gl.TIMEOUT_EXPIRED)break;}gl.deleteSync(f);};
@@ -2298,7 +2502,7 @@ async function boot(){
   put('lid',.425,.505,0,0);put('gaze',0,0,1,0);put('res',1,1,1,1);pushFrame();
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);bakeNoise();
   const T0=performance.now(),took=[];for(const job of THEME.bakes()){const t=performance.now();job();gl.flush();await idle();took.push(Math.round(performance.now()-t));}
-  THEME.iris(0,THEME.seed);await idle();resize();targets();setup();pushFrame();await warm(idle);resize();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={pt,compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
+  THEME.iris(0,THEME.seed);edLoad(true);await idle();resize();targets();setup();pushFrame();await warm(idle);resize();setup();pushFrame();PB.key='';settleWin();await idle();self.EYE_T={pt,compiled:Math.round(T0),bakes:took,ready:Math.round(performance.now())};
   let last=performance.now();
   // at most two frames on their way to the screen, so the picture keeps up with the mouse and the rest of the PC stays smooth
   const sync=[];let seen=last,gaps=[],away=false;document.addEventListener('visibilitychange',()=>{away=true;});
@@ -2308,7 +2512,7 @@ async function boot(){
     if(away||gap>4000){away=false;last=t-16;gov.iv=[];gov.settle=.6;} // back from another tab; a slow frame is not that
     while(sync.length&&gl.clientWaitSync(sync[0],0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(sync.shift());if(sync.length>1)return;
     const ms=t-last;if(ms<budget()*.86)return;last=t;if(busy())gov.iv=[];else govern(ms);step(even(ms)/1000);timeGPU(render);sync.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();stats();};
-  self.EYE={gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get scale(){return scale;}};
+  self.EYE={ED,FX,EX,LO,RU,CAM,MIC,gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get RT(){return RT;},get scale(){return scale;}};
   // the page opens on a still of this same frame, so the live eye starts open and simply takes over
   Object.assign(S,{awake:true,blink:0,pb:0,boot:1,nextBlink:S.t+2.6,last:S.t});let shown=0;const reveal=()=>{if(++shown<4)return requestAnimationFrame(reveal);document.documentElement.classList.add('live');};
   if(!self.EYE_MANUAL)requestAnimationFrame(reveal);

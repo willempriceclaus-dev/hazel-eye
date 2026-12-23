@@ -15,6 +15,16 @@ Open `index.html` from any web server.
 | Right-drag | Moves the camera around the eye |
 | Double-click, or 1 to 7 | Blinks and returns with another iris |
 | Hold C | Cries. A tap gives one tear; the longer you hold, the more tears there are. Let go and it stops, drains and dries |
+| A, S, T, U, G, H | Feelings: affection, sadness, tiredness, suspicion, fear, hurt. Press the same key again to go back to normal. Sadness turns into crying if you wait |
+| Hold D | Holds the lids open: the tear film breaks into dry patches and the eye reddens. Let go and one hard blink wets it again |
+| Hold L and move | Moves the window. Press L twice quickly to put it back |
+| B | Camera flash |
+| K | Drops a loose lash on the eye. It drifts with every blink until tears carry it out |
+| Drag on the skin around the eye | Rubs it. When zoomed in, hold R and drag |
+| Rush the pointer at it | It flinches. Do it often and it gets used to you |
+| W | Webcam reflection in the eye, on or off |
+| N | Reacts to loud sounds such as a clap, on or off |
+| E, or a three-finger tap | Opens the eye editor. Everything you set is saved in the address, so the link is the eye |
 | Space, F, M | Blink, full screen, mute |
 | + and - | Raise or lower the drawing resolution by hand; 0 goes back to automatic |
 | P | Shows frame rate, graphics card and drawing size |
@@ -47,6 +57,14 @@ A blink works on the water too. The closing lids squeeze the pool along the lid 
 When wet lids part after a blink, a thin sheet of water stays stretched between them, draws in at the waist and snaps. After a while fine threads of mucus drift in the pool, and the upper lashes, which touch the water at every blink, clump together.
 
 At rest the simulation is switched off, and while you cry only the squares of the grid that hold water are worked on.
+
+## Feelings, reflexes and touch
+
+A feeling is made only from the height and slant of the lids, how often and how slowly it blinks, how wide the pupil is and where it looks. One blends into the next.
+
+The camera flash lights the back of the eye through the pupil, which is why the pupil glows red for a moment. The lids shut after about 0.13 seconds and the pupil after about 0.2, so both come too late for the photo.
+
+The webcam and the microphone are off until you press W or N, and the browser asks you first. The picture and the sound are used only on your computer. Nothing is stored or sent. With the webcam on, the eye also looks at whatever moves in front of the camera while the pointer rests.
 
 ## How it stays fast
 
