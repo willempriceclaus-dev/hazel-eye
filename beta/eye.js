@@ -1171,7 +1171,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec3 N=normalize(vec3(-g,1.)),V=-rd;float nv=max(dot(N,V),.001),F=frD(nv,1.337);
   // refraction: down through the water to the skin and back to the finished picture there
   vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)+wj).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
-  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=wt<.5&&p.y<edgeL(p.x)-.03,la=sk&&textureLod(tD0,v,0.).a<.92;if(la)uv=mix(v,uv,.10);for(int i=1;i<=7&&!la&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it; a lash that rises out of the water stays where it is
+  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=max(a.y,p.y)<edgeL(p.x)+.015,la=p.y<edgeL(p.x)+.015&&textureLod(tD0,v,0.).a<.92;if(la)uv=mix(v,uv,.10);for(int i=1;i<=7&&!la&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it; a lash that rises out of the water stays where it is
 vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureLod(tS,mix(uv,v,.012),0.).b); // water splits colours a little
   float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=cau(c2);
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
@@ -1803,9 +1803,9 @@ function spray(){const c=CR;for(const k of c.cl)if(k.V>.25&&random()<.25&&c.tips
 function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.h,gl.RGBA32F,0)]);into(T_.Z);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);T_.all=1;tearOn();tearBase();T_.all=0;}
   if(!T_.full){if(!S.awake||S.blink>.02)return; // the resting tear is poured once the lids are open
     tearBase();T_.all=1;for(let i=0;i<8;i++)tearStep(1/240,[[-.2,.55,.10*UL,0]],[0,0,0,0],6);T_.all=0;tearOn();tearLight(true);for(let i=0;i<40;i++)tearStep(1/240,[[-.2,.55,.014*UL,0]],[0,0,0,0],6);tearOn();tearLight(true);for(let i=0;i<24;i++){tearStep(1/240,[],[0,0,0,0],12);if(i%8===7)tearOn();}
-    T_.all=1;relax(6);T_.all=0;tearOn();tearSee(true);tearLight(true);T_.on=T_.full=true;}
+    T_.all=1;relax(6);T_.all=0;tearOn();tearSee(true);tearLight(true);T_.on=T_.full=true;c.warm=1;}
   const mv=moved('tb',[F[SLOT.lid],F[SLOT.lid+1],F[SLOT.lid+2]*2,F[SLOT.gaze]*.35,F[SLOT.gaze+1]*.35],.0045);if(mv)tearBase();
-  if(S.blink>.93&&c.lastB<=.93&&c.act>0){spray();cling();}c.lastB=S.blink;stretch(dt);T_.muc=kd(T_.muc||0,ss(.25,.6,c.I),dt,c.hold?4:14);if(T_.muc<.01)T_.muc=0;
+  if(S.blink>.93&&c.lastB<=.93&&c.act>0){spray();cling();}c.lastB=S.blink;stretch(dt);if(c.warm===1&&S.blink<.5){c.warm=2;c.fb=[{x:-5,hw:.01,g:1e9,s:0,b:0,r:0,m:0}];c.drops.push({x:-5,y:0,z:.5,vx:0,vy:0,V:.5,t:0,s:0});}T_.muc=kd(T_.muc||0,ss(.25,.6,c.I),dt,c.hold?4:14);if(T_.muc<.01)T_.muc=0;
   let n=0;if(c.act>0){T_.acc=min(T_.acc+dt,.025);n=floor(T_.acc*180+1e-6);T_.acc-=n/180;}else if(mv)n=2;
   if(S.z>12&&S.inP)n=0;const h=1/180;T_.dry=(T_.dry||0)+dt;let tick=false;if(T_.dry>.125&&(c.act>0||T_.film>0)){tick=true;if(!n)n=1;if(c.act>0)T_.film=45;else T_.film-=T_.dry;}
   let out=0;for(let i=c.em.length-1;i>=0;i--){const e=c.em[i],a=ss(0,1,e.t/e.T);e.t+=dt;const b=ss(0,1,e.t/e.T),v=e.V*(b-a),y=edJ(e.x);out+=v;c.dabs.unshift([e.x,y-.075-.05*b,.036,v*.9*UL],[e.x,y-.028,.030,v*.1*UL]);if(e.t>=e.T)c.em.splice(i,1);}
