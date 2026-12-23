@@ -685,7 +685,7 @@ uniform sampler2D tMir,tOn;uniform vec4 uDm;in vec3 P,N,Tg;in vec2 U;in vec2 I;i
 void main(){ // I: at the rim of a sliver of a triangle the card reads this from outside the triangle, and below zero the falloffs further down would run away
   vec4 n,m,rf;vec2 dx=dFdx(U)/DU,dy=dFdy(U)/DU;maps(U,dx,dy,n,m,rf);
   // a closing lid shows skin that was tucked away: near the fold, carry on with the map of the skin above it, so no seam appears
-  if(S==0){float x=P.x,dU=cantY(x)+fUp(lidu(x))*.425-edgeU(x),w=smoothstep(.34,.03,creaseY(x)-P.y)*smoothstep(.002,.02,abs(dU));if(w>0.){vec4 n2,m2,r2;maps(U-vec2(0.,dU),dx,dy,n2,m2,r2);n=mix(n,n2,w);m=mix(m,m2,w);if(w>.5)rf=r2;}}
+  if(S==0){float x=P.x,dU=cantY(x)+fUp(lidu(x))*.425-edgeU(x),w=smoothstep(.085,.014,creaseY(x)-P.y)*smoothstep(.002,.02,abs(dU))*smoothstep(.118,.150,U.y-dU-upB(x));if(w>0.){vec4 n2,m2,r2;maps(U-vec2(0.,dU),dx,dy,n2,m2,r2);n=mix(n,n2,w);m=mix(m,m2,w);if(w>.5)rf=r2;}}
 float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 Ng=normalize(N),T=normalize(Tg-Ng*dot(Ng,Tg)),B=cross(Ng,T),V=normalize(uCam.xyz-P);
   float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=has>0.&&I.y<1.?.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5):0.,rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.66:.74,S==0?.24:.26,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
@@ -731,6 +731,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
  ao*=1.-.22*exp(-pow(length((P.xy-vec2(-1.46,-.12))*vec2(1.,1.6))/.10,2.));
   // the big shapes: the hollow under the brow, the side of the nose, the turn of the face
   ao*=(1.-.28*smoothstep(.05,.75,P.y-yc)*step(0.,P.y-yc))*(1.-.17*smoothstep(-1.15,-2.1,P.x))*(1.-.20*smoothstep(1.2,2.3,P.x))*(1.-.10*smoothstep(-.75,-1.6,P.y));
+  if(S!=2)ao*=1.-.13*smoothstep(.3,1.,uLid.z)*smoothstep(1.5,.6,length(P.xy));
   // where the fold hangs over the plate it is dark, and its lip turns away from the light
   if(S==0)ps*=1.-.66*k*exp(min(dc,0.)/.024);if(S==1){float ec=max(I.x-(yc-edgeU(P.x)),0.);ps*=1.-k*(.62*exp(-ec/.016)+.34*smoothstep(.10,-.65,Ng.y)*exp(-ec/.09));}
   ao*=1.-.62*pun;
