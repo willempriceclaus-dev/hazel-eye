@@ -2525,7 +2525,7 @@ function steadyPic(pass,src,flat){if(TA.rt!==RT){TA.rt=RT;TA.f=[RT.extra(),RT.ex
 function finish(pass,src=RT.m,flat){
   if(Q.taa)src=steadyPic(pass,src,flat);
   pass(P.coc,RT.c,{tS:src.c[0]});pass(P.dof,RT.d,{tC:RT.c.c[0]});pass(P.fill,RT.e,{tC:RT.d.c[0]});
-  pass(P.film,null,{uSh:max(.55*ss(1.05,.60,scale),Q.taa?.34*ss(1.7,1.,scale):0),uSS:RT.w/W,tS:src.c[0],tD:RT.e.c[0]});
+  pass(P.film,null,{uSh:max(.55*ss(1.05,.60,scale),Q.taa?.95*ss(1.75,1.,scale):0),uSS:RT.w/W,tS:src.c[0],tD:RT.e.c[0]});
 }
 function step(dt){S.dt=dt;for(let n=max(1,Math.ceil(dt/.006)),i=0;i<n;i++){const h=dt/n;S.t+=h;moveGaze(h);moveLids(h);moveBody(h);}
   if(S.awake)S.boot=min(1,S.boot+dt/1.4);S.frame++;}
