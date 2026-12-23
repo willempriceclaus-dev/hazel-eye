@@ -579,11 +579,11 @@ void main(){float id=float(gl_InstanceID);vec3 h=h13(id*1.37+uF.w*71.),g=h13(id*
   float keep=uW1.w>.5?L:uW1.w<-.5?1.-L:1.;keep*=.45+1.1*vn(p*2.6+uF.w*5.);
   t=float(gl_VertexID/2)/20.;s=float(gl_VertexID&1)*2.-1.;float len=uW1.z*(.35+1.3*g.x*g.x)*mix(1.,.72,L);int n=gl_VertexID/2;bool cr=uW1.w>1.5;
   #define CY(x) (creaseY(x)-gapU(x))
-  if(cr){p.x=mix(-1.35,1.25,h.x);p.y=CY(p.x)+(h.y-.5)*(h.y-.5)*sign(h.y-.5)*.46+.012*sign(h.y-.5);keep=1.1;}float ds=len/20.,off=uF.y+(g.y-.5)*uF.z,a=0.;
+  if(cr){p.x=mix(-1.35,1.25,h.x);p.y=CY(p.x)+(h.y-.5)*(h.y-.5)*sign(h.y-.5)*.46+.012*sign(h.y-.5);keep=1.1;}float cq=cr?0.:smoothstep(.92,1.30,abs(p.x+.2)),ds=len*(1.-.35*cq)/20.,off=uF.y+(g.y-.5)*(uF.z+2.6*cq),a=0.; /* past the corners the lines lose their common direction, or the skin looks combed */
   for(int i=0;i<n;i++){a=(cr?atan(CY(p.x+.02)-CY(p.x-.02),.04):tens(p))+off+1.1*(vn(p*17.+h.z*9.)-.5);p+=vec2(cos(a),sin(a))*ds;}a=(cr?atan(CY(p.x+.02)-CY(p.x-.02),.04):tens(p))+off+1.1*(vn(p*17.+h.z*9.)-.5);
   float w=uW1.x*(.55+.9*g.z)*(.6+.8*vn(vec2(t*6.+h.z*30.,id)));D=uW1.y*(.35+1.1*h.z)*smoothstep(0.,.40,t)*smoothstep(1.,.58,t)*mix(1.,cr?1.:.62,L);
   if(cr)D*=smoothstep(1.24,.92,p.x)*smoothstep(-1.48,-1.2,p.x);else if(uW1.w>.5)D*=smoothstep(XL,XL-.22,p.x);
-  if(h11(id+uF.w)>keep)D=0.;
+  D*=1.-.30*cq;if(h11(id+uF.w)>keep)D=0.;
   gl_Position=D<=0.?vec4(2.,2.,2.,1.):vec4((p+vec2(-sin(a),cos(a))*w*s)/(DU*.5),0.,1.);}`;
 const FS_FUR=`in float s,t,D;out vec4 o;void main(){float k=max(1.-abs(s),0.);o=vec4(D*(k*k*(3.-2.*k)*.6+k*.4)*100.,0.,0.,1.);}`;
 // pits, follicles and small blemishes stamped one by one
@@ -761,7 +761,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
   if(uEd[3].z>0.&&shad>.01){vec2 gq=U*(uZm.y>2.5?1500.:700.),gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*30.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
   // the flat tops of the skin's relief are tiny mirrors: a few face the window at any moment and sparkle
-  {vec2 s2=sl*2.6;vec3 ng=normalize(Ng-(T*s2.x+B*s2.y));vec3 hv=normalize(L+V);float gle=pow(sat(dot(ng,hv)),mix(80.,360.,smoothstep(1.,6.,uZm.y))),lob=pow(sat(dot(Ng,hv)),7.);gle=gle*(.35+1.9*lob)*(.35+1.5*smoothstep(.30,.75,vn(U*vec2(9.,13.)+4.)))+.55*lob*pow(sat(dot(ng,hv)),900.);sp+=K*sh*gle*(.42+1.15*oil)*(1.-.8*rm)*(1.-wf)*(1.-.7*max(shad,ink))*(1.-dp)*so*.55;}
+  {vec2 s2=sl*2.6;vec3 ng=normalize(Ng-(T*s2.x+B*s2.y));vec3 hv=normalize(L+V);float gle=pow(sat(dot(ng,hv)),mix(80.,360.,smoothstep(1.,6.,uZm.y))),lob=pow(sat(dot(Ng,hv)),7.);gle=gle*(.35+1.9*lob)*(.35+1.5*smoothstep(.30,.75,vn(U*vec2(9.,13.)+4.)))+.55*lob*pow(sat(dot(ng,hv)),900.);sp+=K*sh*gle*(.36+.98*oil)*(1.-.40*sat(uEd[0].x))*(1.-.8*rm)*(1.-wf)*(1.-.7*max(shad,ink))*(1.-dp)*so*.55;}
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
   if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(1.,mix(.05,1.,smoothstep(.06,.70,gap))*mix(1.,.30+.70*smoothstep(.35,.62,.6*vn(vec2(U.x*8.,3.+float(S)))+.4*vn(vec2(U.x*33.,9.))),S==2?1.:.5),rm)*mix(vec3(1.),vec3(1.,.95,.89),rm);}
   if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.34,.86,.72*vn(vec2(U.x*9.,7.+float(S)*3.))+.28*vn(vec2(U.x*31.,float(S))));sp+=wl*smoothstep(.14,.75,gap)*(S==0?.13:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
