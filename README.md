@@ -38,9 +38,11 @@ Sizes come from published measurements: retina from Webvision (NCBI NBK11556) an
 
 ## The crying
 
-The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 240 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide what happens; nothing is scripted except how much the gland makes.
+The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 180 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide what happens; nothing is scripted except how much the gland makes.
 
-A resting eye holds a few microlitres in the line along the lid. Crying fills it to the brim, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments and from a few places along the lid. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last tears stay where they are for a few seconds, then slip away or dry.
+A resting eye holds about one microlitre in the line along the lid. Crying fills it to the brim, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments and from a few places along the lid. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last tears stay where they are for a few seconds, then slip away or dry.
+
+When wet lids part after a blink, a thin sheet of water stays stretched between them, draws in at the waist and snaps. After a while fine threads of mucus drift in the pool, and the upper lashes, which touch the water at every blink, clump together.
 
 At rest the simulation is switched off, and while you cry only the squares of the grid that hold water are worked on.
 
