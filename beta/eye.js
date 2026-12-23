@@ -233,6 +233,7 @@ float fl(vec2 p){vec2 c=corn(p);float t=c.y;
   float d=domeC(c.x);z+=.094*d+.018*d*(vn(p*19.)-.5)+.008*d*(vn(p*41.+3.)-.5);
   float pe=t<0.?exp(-pow(t/.070,2.)):exp(-pow(t/.017,2.));z+=.021*pe*(.8+.4*vn(p*vec2(9.,14.)))-.009*exp(-pow((t+.100)/.030,2.))+.004*exp(-pow((t+.135)/.012,2.))*smoothstep(.2,.7,vn(p*vec2(7.,12.)+3.));
   z=mix(z,zg,smoothstep(1.0,.90,p.x<0.?-p.x+.045:0.)*step(p.x,0.));if(p.x>0.)z=mix(z,zg,smoothstep(1.0,.84,p.x+.02));z-=.03*smoothstep(.84,.76,length(p));
+  z-=.12*smoothstep(.835,.866,dot(normalize(vec3(p,zg)),mat3(uEye)*vec3(0.,0.,1.))); // the cornea slides past in front of the lining of the corner, never behind it
   return z;}
 `;
 const VS_FLOOR=VS_PASS+CORNER+`layout(location=0) in vec3 g;out vec3 P,N;out vec2 U;
@@ -699,7 +700,7 @@ void main(){if(uBv.w>.5){vec2 w=(P.xy-uDm.xy)/uDm.zw;if(min(w.x,w.y)>0.&&max(w.x
 vec3 L=uKey.xyz,cl=uCur.xyz-P,V=normalize(uCam.xyz-P);float d2=dot(cl,cl);cl/=sqrt(d2);float s=shadowKh(P+L*.022,N*.4),sc=shadowCh(P+cl*.022,N*.4),y=clamp(U.y,-1.,1.),dp=smoothstep(3.,14.,uZm.y);
   vec3 a=mix(vec3(.31,.225,.165),vec3(.56,.440,.340),K),n=normalize(W*y+normalize(cross(W,cross(V,W)))*sqrt(1.-y*y));n=normalize(mix(N,n,.25+.75*dp));
   float um=uZm.x*12000.,f=smoothstep(3.,1.,um);if(f>0.){float x=U.x*K*90.+.6*vn(vec2(y*2.5,U.x*40.));a*=1.+f*.30*(smoothstep(.75,1.,fract(x*3.))-.2);}
-  vec3 c=a*(uKeyC.rgb*uKey.w*s*sat(dot(n,L)*.6+.4)+uCurC.rgb*uCur.w/(d2+.12)*sc*sat(dot(n,cl)*.6+.4)+vec3(.20,.17,.15))/PI*.80;
+  vec3 c=a*(uKeyC.rgb*uKey.w*s*sat(dot(n,L)*.6+.4)+uCurC.rgb*uCur.w/(d2+.12)*sc*sat(dot(n,cl)*.6+.4)+vec3(.085,.080,.076))/PI*1.12;
   c+=(env(reflect(-V,n),4.)*.02*(uKey.w/2.6)*mix(.2,1.,s)+uCurC.rgb*uCur.w/(d2+.12)*sc*spec(n,V,cl,.4,.046)*.2)*mix(.55,1.,dp);
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_PROBE=`in vec3 P;in vec2 U;layout(location=0) out vec4 o;layout(location=1) out vec4 c;void main(){o=vec4(1.,U,P.z);c=vec4(0);}`;
@@ -1100,7 +1101,7 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
 // ---- settling
 const LAP=`float lap(ivec2 c,float z,float d){float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;ivec2 n=c+ivec2(x,y);vec4 B4=Bs(n);float b=B4.x,q=H(n).x,zn=b+max(q,0.);if(B4.w>3.5&&q<=0.)zn=z;zn=clamp(zn,z-d*6.,z+d*(q>0.?6.:1.3));s+=(x==0||y==0?4.:1.)*(zn-z);}return s/6.;}
 `;
-const FS_TLAM=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy)*uK;float d=uDm.z/float(sz_().x),m=0.,f=0.;for(int y=0;y<uK;y++)for(int x=0;x<uK;x++){ivec2 i=c+ivec2(x,y);float h=H(i).x;if(h<=0.)continue;float M=mob(max(h,.7*max(max(H(i+ivec2(1,0)).x,H(i-ivec2(1,0)).x),max(H(i+ivec2(0,1)).x,H(i-ivec2(0,1)).x))));M*=valve(wp(i),Bs(i).w,h);m+=M;f+=M*clamp(lap(i,Bs(i).x+h,d)-d*d*wp(i).y/LC2,max(-h*2.5,-d*3.),d*3.);}o=vec4(m,f,0.,0.)/float(uK*uK);}`;
+const FS_TLAM=TWAT+LAP+`uniform sampler2D tOn;uniform float uAll;uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy)*uK;if(uAll<.5&&texelFetch(tOn,c*64/sz_().x,0).r<.5){o=vec4(0);return;}float d=uDm.z/float(sz_().x),m=0.,f=0.;for(int y=0;y<uK;y++)for(int x=0;x<uK;x++){ivec2 i=c+ivec2(x,y);float h=H(i).x;if(h<=0.)continue;float M=mob(max(h,.7*max(max(H(i+ivec2(1,0)).x,H(i-ivec2(1,0)).x),max(H(i+ivec2(0,1)).x,H(i-ivec2(0,1)).x))));M*=valve(wp(i),Bs(i).w,h);m+=M;f+=M*clamp(lap(i,Bs(i).x+h,d)-d*d*wp(i).y/LC2,max(-h*2.5,-d*3.),d*3.);}o=vec4(m,f,0.,0.)/float(uK*uK);}`;
 const FS_TLB=`uniform highp sampler2D tA;uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=textureSize(tA,0)-1;vec4 q=texelFetch(tA,c,0);float a=0.,w=0.;for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){float g=exp(-float(x*x+y*y)/5.5);a+=g*(uK==0?texelFetch(tA,clamp(c+ivec2(x,y),ivec2(0),s),0).x:texelFetch(tA,clamp(c+ivec2(x,y),ivec2(0),s),0).y);w+=g;}a/=w;o=uK==0?vec4(q.x,a>1e-4?q.y/a:0.,0.,0.):vec4(-a);}`;
 const FS_TREL=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 s=H(c),b=Bs(c);vec2 p=wp(c);float d=uDm.z/float(sz_().x),z=b.x+max(s.x,0.),id=b.w;
   float up=-9.,nw=0.,hi=0.,h4=0.;for(int k=0;k<8;k++){ivec2 q=ivec2(k<3?-1:k<5?0:1,k==0||k==3||k==5?-1:k==1||k==6?0:1);float l=q.x!=0&&q.y!=0?1.4142:1.;vec4 n=H(c+q);if(n.x>0.){nw+=1.;up=max(up,(Bs(c+q).x+n.x-b.x)/(d*l));hi=max(hi,n.x/l);if(l<1.1)h4=max(h4,n.x);}}
