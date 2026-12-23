@@ -1891,7 +1891,7 @@ function water(pass){const T_=TR_,b=waterBox();if(!b)return RT.m;if(!RT.wa)RT.wa
   gl.enable(gl.SCISSOR_TEST);gl.scissor(...b);pass(P.water,RT.m,{uDm:DM(),tH:top_(),tB:T_.B.c[0],tZ:T_.Z.c[0],tG:T_.G.c[0],tS:RT.wa.c[0],tCa:T_.C2.c[0],tMir:T.mir,tEnv:T.env,tOn:T_.On,uEn:[T_.gain??1.75,T_.shiver||0,ss(.12,.5,CR.I),TR_.bub||0],uMu:[T_.muc||0,ss(2.8,5.4,CR.pool),0,0],tD0:RT.df.c[0]});beads(RT.m);lidFilm(RT.m);gl.disable(gl.SCISSOR_TEST);return RT.m;}
 // ---------- crying ----------
 // C fills the eye. How long it is held sets how fast, on one smooth curve; everything after that is up to the water.
-const CR={hold:false,t:0,q:0,I:0,act:0,tap:null,pool:5,skin:0,see:null,spots:[.25,-.35,.62],sT:0,cam:0,drops:[],wet:null,wb:null,LL:null,seeT:0,dabs:[],lastB:0,quiv:0,
+const CR={hold:false,t:0,q:0,I:0,act:0,tap:null,pool:5,skin:0,see:null,spots:[.25,-.35,.62],sT:0,drops:[],wet:null,wb:null,LL:null,seeT:0,dabs:[],lastB:0,quiv:0,
   lash(LL){this.LL=LL;this.wb=gl.createBuffer();this.wd=new Float32Array(LL.length*4);gl.bindBuffer(gl.ARRAY_BUFFER,this.wb);gl.bufferData(gl.ARRAY_BUFFER,this.wd,gl.DYNAMIC_DRAW);
     // which neighbours a film of water would draw together: three to six in a bunch, tips meeting
     const by=[[],[]];LL.forEach((l,i)=>by[l[1]>0?0:1].push(i));const R=rng(9);this.st=LL.map(()=>({w:0,pull:0,droop:0,cl:null}));this.cl=[];for(const L of by){L.sort((a,b)=>LL[a][0]-LL[b][0]);for(let i=0;i<L.length;){const n=3+floor(R()*4),g=L.slice(i,i+n),tip=k=>LL[k][0]+sin(LL[k][6]+LL[k][7])*LL[k][3]*.62,ld=g.reduce((s,k)=>LL[k][3]>LL[s][3]?k:s,g[0]),m=tip(ld),c={g,ld,x:g.reduce((s,k)=>s+LL[k][0],0)/g.length,up:LL[g[0]][1]>0,w:0,V:0,hang:0};for(const k of g){this.st[k].cl=c;this.st[k].to=clamp(Math.asin(clamp((m-LL[k][0])/(LL[k][3]*.62),-.95,.95))-LL[k][6]-LL[k][7],-1.1,1.1);}this.cl.push(c);i+=n;}}},
@@ -1920,8 +1920,6 @@ function cryBody(dt){const c=CR;
   const I=c.I;if(I>.004||c.em.length){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
   if(I>.05&&!S.bl)S.nextBlink=min(S.nextBlink,S.t+(.5+2.2*(1-I))*(.6+.8*random()));
-  // the camera steps back a little so the tears have somewhere to go; never while someone is looking closely
-  c.wetT=c.skin>3?11:max(0,(c.wetT||0)-dt);const want=clamp(max(ss(0,2.5,c.wetT)*ss(0,3,c.wetT+c.skin),c.act>0?ss(4,14,c.pool+c.skin*2.2):0,ss(.06,.4,I),LT.cam||0),0,1);if(S.z<1.04)c.cam=kd(c.cam,want,dt,want>c.cam?1.1:3.5);if(c.cam<.0005)c.cam=0;
   lashes_(dt);drops_(dt);}
 function lashes_(dt){const c=CR,D=c.wd;if(!D)return;let ch=false;
   for(const k of c.cl){const y=k.up?0:loB(k.x)+0,wx=k.x,ed=k.up?S.edU?.(wx)??.3:edJ(wx),here=k.up?(S.blink>.7&&c.pool>3.4&&c.act>0?1:0):max(seeAt(wx,ed-.10,3),seeAt(wx,ed-.16,3));const wetT=k.up?here:ss(.0012,.010,here);
@@ -2018,7 +2016,7 @@ const LT={l:[],n:0,vol:0,look:null,lk:0,down:0,
         d.sv+=((1.08+1.15*d.v+(d.wait>0?.05*sin(S.t*23)*min(1,d.wait*2):0)-d.st)*190-d.sv*6.5)*dt;d.st=clamp(d.st+d.sv*dt,.74,1.65);d.tr=1;d.r=max(d.R*.80,d.r-dt*.0014);
         if(d.y<this.floor()-d.r*1.3){d.gone=1e-3;AU.plip?.();this.end=S.t;if(!L.some(o=>!o.gone)){S.nextBlink=S.t+4;FX.again.push([S.t+.30,{close:.07,hold:.05,open:.20}],[S.t+.72,{close:.06,open:.18}]);}}}
       d.x=d.x0+this.path(d.y,d.y0,d.s);if(!d.gone&&(!lead||d.y<lead.y))lead=d;}
-    this.n=L.length;this.vol=L.reduce((s,d)=>s+(d.r>0?2.0*d.r**3*.60/UL:0),0);const on=lead&&lead.t>(lead.ph?0:1.1);this.lk=kd(this.lk,on?1:0,dt,.18);if(lead)this.look=[lead.x,lead.y];this.cam=kd(this.cam||0,lead?1:0,dt,1);
+    this.n=L.length;this.vol=L.reduce((s,d)=>s+(d.r>0?2.0*d.r**3*.60/UL:0),0);const on=lead&&lead.t>(lead.ph?0:1.1);this.lk=kd(this.lk,on?1:0,dt,.18);if(lead)this.look=[lead.x,lead.y];
     if(lead){S.last=S.t;S.nextBlink=max(S.nextBlink,S.t+.6);}},
   put(){const T_=TR_;if(!T_.X)T_.X=fbo([tex(T_.w,T_.h,gl.RGBA32F,0)]);const a=new Float32Array(16),b=new Float32Array(16);this.l.forEach((d,i)=>{a.set([d.x,d.gone?-9:d.y,d.r,d.st],i*4);b.set([d.y0,d.s,d.tr,d.r*.66],i*4);if(d.gone){a[i*4]=d.x;a[i*4+1]=d.y;}});tp(P.tlone,T_.X,{tH:cur(),tB:T_.B.c[0],uA:a,uB:b,uN:this.n});}};
 // the water as it is drawn: what flows, and the lone drop on top of it
@@ -2045,7 +2043,7 @@ function irisJobs(fC,fH,q,rr,um){const mp=fC.w*fC.h/15.7e6,L=[
     for(let i=0;i<L.length;i++)step(()=>{into(f);op();gl.bindVertexArray(emptyVAO);for(const [cnt,r0,r1,w,h0,h1,wan,b,j,o,k] of L.slice(i,i+1)){use(P.iris,{...U,uQ:q,uRr:rr,uUm:um,uRes2:[f.w,f.h,0,0],uC2:ns,uKind:[h,o],uA:[cnt,r0,r1,w],uB:[h0,h1,wan,b],uC:[j,k||0]});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*ns+2,cnt);}gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);},.4+L[i][0]*L[i][3]*.8*mp);}
   return jobs;}
 let mSleeve,mSleeveLo,mNear,mChair,mLash,mFuzz,mLashMid,mLashHi,mFuzzHi;
-const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0],y:S.rb[1],hx:S.rb[2]*1.09,hy:S.rb[3]*1.09}),frame:.80,dof:12,clickLight:true,key:[-.46,.50,.80],
+const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0],y:S.rb[1],hx:S.rb[2]*1.09,hy:S.rb[3]*1.09}),frame:.92,dof:12,clickLight:true,key:[-.46,.50,.80],
   keyI:s=>3.0*(1+1.30*s.lamp)*(1+(calm?0:.03)*sin(s.t*.23)),keyC:()=>[1.,.992,.975],curI:s=>.34*(1+.9*s.lamp),curC:()=>[1.,.74,.50],
   programs:()=>({env:prog(VS_QUAD,FS_ENV),irisBg:prog(VS_QUAD,FS_IRISBG),iris:prog(VS_IRIS,FS_IRIS),irisN:prog(VS_QUAD,FS_IRISN),vein:prog(VS_VEIN,FS_VEIN),veinW:prog(VS_VEINW,FS_VEINW),conj:prog(VS_QUAD,FS_CONJ),tube:prog(VS_TUBE,FS_TUBE),flow:prog(VS_TUBE,FS_FLOW),capT:prog(VS_CAPT,FS_CAPT),lane:prog(VS_LANE,FS_LANE),capC:prog(VS_CAPC,FS_LANE),lum:prog(VS_LUM,FS_LUM),ret:prog(VS_QUAD,FS_RET),deep:prog(VS_QUAD,FS_DEEP),tbs:prog(VS_SKIN,FS_TBS),tbg:prog(VS_GLOBE,FS_TBG),tbf:prog(VS_FLOOR,FS_TBF),tlip:prog(VS_QUAD,FS_TLIP),tfix:prog(VS_QUAD,FS_TFIX),tpre:prog(VS_TQ,FS_TPRE),tblur:prog(VS_TQ,FS_TBLUR),tvel:prog(VS_TQ,FS_TVEL),tdsp:prog(VS_TQ,FS_TDSP),tmov:prog(VS_TQ,FS_TMOV),tadv:prog(VS_TQ,FS_TADV),tlam:prog(VS_TQ,FS_TLAM),tlb:prog(VS_TQ,FS_TLB),trel:prog(VS_TQ,FS_TREL),tone:prog(VS_QUAD,FS_TONE),tlone:prog(VS_QUAD,FS_TLONE),tcau:prog(VS_TCAU,FS_TCAU),tcab:prog(VS_TQ,FS_TCAB),water:prog(VS_QUAD,'/*fast*/'+LIGHT+FS_WATER),tsee:prog(VS_QUAD,FS_TSEE),tsur:prog(VS_TQ,FS_TSUR),tsum:prog(VS_TQ,FS_TSUM),tgrd:prog(VS_TQ,FS_TGRD),ton:prog(VS_QUAD,FS_TON),ttip:prog(VS_TIP,FS_TIP),lidf:prog(VS_LIDF,LIGHT+FS_LIDF),bead:prog(VS_BEAD,'/*fast*/'+LIGHT+FS_BEAD),fur:prog(VS_FUR,FS_FUR),pit:prog(VS_PIT,FS_PIT),
     skinH:prog(VS_QUAD,FS_SKINH),skinN:prog(VS_QUAD,FS_SKINN),fund:prog(VS_QUAD,FS_FUND),fuzz:prog(VS_FUZZ,LIGHT+FS_FUZZ),chair:prog(VS_CHAIR,LIGHT+FS_FUZZ),sleeve:prog(VS_SLEEVE,LIGHT+FS_SKIN),loose:prog(VS_LOOSE,LIGHT+FS_LASH),sLoose:prog(VS_LOOSE,'void main(){}'),mcam:prog(VS_QUAD,FS_MCAM),pSkin:prog(VS_SKIN,FS_PROBE),pGlobe:prog(VS_GLOBE,'#define PROBE\n'+LIGHT+FS_GLOBE)}),
@@ -2377,7 +2375,7 @@ function moveBody(dt){
   S.sx=kd(S.sx,S.px,dt,.018);S.sy=kd(S.sy,S.py,dt,.018);
 }
 // ---------- camera, lights, constants ----------
-const LZ=Math.log(1000),LZ0=Math.log(15),frameH=a=>{const f=THEME.frame;return (a>1.62?f:min(f*1.62/a,1.5*f/.8))*(1+.20*CR.cam);},viewY=()=>-.02-.42*CR.cam;
+const LZ=Math.log(1000),LZ0=Math.log(15),frameH=a=>{const f=THEME.frame;return (a>1.62?f:min(f*1.62/a,1.5*f/.8));},viewY=()=>-.20; // the cheek is in the picture from the start, so the camera can stay where it is when tears come
 let camInfo={};
 // where a screen point lands on the pupil plane, bent by the cornea on the way in
 function trace(x,y){const {e,f,r,u,tx,ty}=S.ray,E=S.eye,d=norm([0,1,2].map(i=>f[i]+r[i]*tx*x+u[i]*ty*y)),ro=E.map(a=>dot(e,a)),rd=E.map(a=>dot(d,a)),q=[ro[0],ro[1],ro[2]-.445],b=dot(q,rd),h=b*b-dot(q,q)+.4225;if(h<0)return null;
@@ -2575,7 +2573,7 @@ async function boot(){
     if(away||gap>4000){away=false;last=t-16;gov.iv=[];gov.settle=.6;} // back from another tab; a slow frame is not that
     while(sync.length&&gl.clientWaitSync(sync[0],0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(sync.shift());if(sync.length>1)return;
     const ms=t-last;if(ms<budget()*.86)return;last=t;if(busy())gov.iv=[];else govern(ms);step(even(ms)/1000);timeGPU(render);sync.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();stats();};
-  self.EYE={ED,FX,EX,LO,RU,CAM,MIC,gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get RT(){return RT;},get scale(){return scale;}};
+  self.EYE={viewY,ED,FX,EX,LO,RU,CAM,MIC,gl,P,S,T,F,WIN,PB,CT,TR,inside,tears:{TR_,tearInit,tearBase,tearStep,tearVol,relax,cur,UL,tearLight,CR,tears,water},settle:settleWin,busy,step,render,setup,next,blink,gov,get RT(){return RT;},get scale(){return scale;}};
   // the page opens on a still of this same frame, so the live eye starts open and simply takes over
   Object.assign(S,{awake:true,blink:0,pb:0,boot:1,nextBlink:S.t+2.6,last:S.t});let shown=0;const reveal=()=>{if(++shown<4)return requestAnimationFrame(reveal);document.documentElement.classList.add('live');};
   if(!self.EYE_MANUAL)requestAnimationFrame(reveal);
