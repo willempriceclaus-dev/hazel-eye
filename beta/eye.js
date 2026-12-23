@@ -610,7 +610,7 @@ float wF(float a){return max(abs(a)-1.,0.);}float wL(float a){return a<0.?1.:0.;
 void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-uW[0].xy)*uW[0].zw,q1=(U-uW[1].xy)*uW[1].zw;float f0=uWa.x*wIn(q0),f1=wF(uWb.x)*wIn(q1),l1=wL(uWb.x);
   n=vec4(0);m=vec4(0);rf=vec4(0.,0.,0.,-1.);
   if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;
-    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){vec2 u2=.5+(U-vec2(sign(U.x)*.45,U.y>0.?.55:-.55))/DU;ex=smoothstep(0.,.15,ex);n=mix(n,textureGrad(tN,u2,dx,dy),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
+    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){vec2 u2=.5+vec2(-U.x*.85,U.y*.94+.03)/DU;ex=smoothstep(0.,.16,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(-1.,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
 
   if(f0>0.&&f1<1.){n=mix(n,textureLod(tWN,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);m=mix(m,textureLod(tWA,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);rf=vec4(q0,1./uW[0].z,1.-l1);}
   if(f1>0.){n=mix(n,textureLod(tWN,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);m=mix(m,textureLod(tWA,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);if(f1>.5||f0<=0.)rf=vec4(q1,1./uW[1].z,l1);}}
@@ -629,7 +629,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec2 sl=n.xy*mix(1.,.55,mar);
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.50)/.092);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
-  float wf=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.){vec2 wj=wob(P.xy);float f=max(textureLod(tWet,wu+wj/uDm.zw,0.).z,step(.0008,textureLod(tWet,wu+wj/uDm.zw,0.).x));wf=smoothstep(.02,.42,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
+  float wf=0.,wh=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.){vec2 wj=wob(P.xy);wh=smoothstep(.0006,.0030,textureLod(tWet,wu+wj/uDm.zw,0.).x);float f=max(textureLod(tWet,wu+wj/uDm.zw,0.).z,step(.0008,textureLod(tWet,wu+wj/uDm.zw,0.).x));wf=smoothstep(.02,.42,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
   sl*=1.-.42*wf*(1.-mar);vec3 Nd=normalize(Ng-(T*sl.x+B*sl.y));
   float e=I.x,hot=uPup.y,dp=uZm.z;
   // chromophores
@@ -659,7 +659,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.35,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
   vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.16+.52*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.34)*f1*(uKey.w/2.6)*win*so*pool;
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
-  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.58,wf*(1.-mar));
+  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.58,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
   o=vec4(enc(sp*(1.-.8*pun)),P.z-uCamF.w);dO=vec4(dif,1.-.96*pun);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
    so the shine runs on as one streak and only stumbles at the edges */
@@ -1027,7 +1027,7 @@ vec2 wp(ivec2 c){return uDm.xy+(vec2(c)+.5)/vec2(sz_())*uDm.zw;}
 bool skin_(float id){return id>.5&&id<1.5||id>4.5;}
 // how steep the water's edge can stand here before it creeps forward (slope at the rim of the drop); pores, creases and oil make it patchy
 float grip(vec2 p){return .98+.50*vn(p*vec2(21.,17.)+3.)+.30*(vn(p*61.+9.)-.5)+.22*(vn(p*140.)-.5);}
-float slopeA(vec2 p,float id,float film){float w=sat(film*2.);if(id<1.5&&id>.5||id>4.5){float g=grip(p),l=edgeL(p.x)-.056-p.y;if(id<1.5&&l<.045){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.055;wk=max(wk,exp(-e*e));}g*=1.+uWk.w*(1.-wk)*(.55+.75*vn(vec2(p.x*4.2+3.,uTm*.13)))*(1.-w);g*=mix(1.,.72,wk);g*=1.+1.6*smoothstep(-1.22,-1.38,p.x)*(1.-w);}return mix(2.4*g,.34,w);}return id>3.5?2.2:id>2.5?.62:.34;}
+float slopeA(vec2 p,float id,float film){float w=sat(film*2.);if(id<1.5&&id>.5||id>4.5){float g=grip(p),l=edgeL(p.x)-.056-p.y;if(id<1.5&&l<.045){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.055;wk=max(wk,exp(-e*e));}g*=1.+uWk.w*(1.-wk)*(.55+.75*vn(vec2(p.x*4.2+3.,uTm*.13)))*(1.-w);g*=mix(1.,.72,wk);g*=1.+1.6*smoothstep(-1.22,-1.38,p.x)*(1.-w);}return mix(2.4*g,id<1.5&&l<.045?1.15:.34,w);}return id>3.5?2.2:id>2.5?.62:.34;}
 float slopeR(vec2 p,float id){return id<1.5&&id>.5||id>4.5?.73*(.7+.5*vn(p*33.+5.)):.0;}
 `;
 // only the parts of the grid that hold water are worked on, in squares of 16 cells
@@ -1736,7 +1736,7 @@ function cryBody(dt){const c=CR;
   c.I=kd(c.I,clamp(Math.pow(c.t/22,.62),0,1)*(c.hold||c.t>.3?1:0),dt,c.hold?.5:2.2);
   // a lone tear hesitates under the lashes, then lets go
   if(c.tap){const k=c.tap;k.t+=dt;if(k.t>1.5)c.tap=null;c.tapT=8;}c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=(c.tap||!c.tapT?1:1-.45*ss(0,2.6,8-c.tapT))*(1-.25*c.I);
-  const any=c.q>0||c.tap||c.skin>.03||c.pool>9||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
+  const low=TR_.full&&c.pool<3.1;c.low=low||c.low&&c.pool<3.7;const any=c.low||c.q>0||c.tap||c.skin>.03||c.pool>9||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
   const I=c.I;if(I>.004||c.tap){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
   if(I>.05&&!S.bl)S.nextBlink=min(S.nextBlink,S.t+(.5+2.2*(1-I))*(.6+.8*random()));
@@ -1778,6 +1778,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
   if(n){const b=new Float32Array(32);c.dabs.slice(0,8).forEach((e,j)=>b.set(e,j*4));tearOn(b);}
   for(let i=0;i<n;i++){const src=[],full=tick&&i===0,q=c.q*h*UL,I=c.I;T_.all=full?1:0;
     if(c.tap){const k=c.tap,w=sin(PI*clamp(k.t/1.5,0,1));src.push([k.x,.06,k.V*UL*h/1.5*w*1.5708,0]);}
+    if(c.low&&!q)src.push([-.2,.55,.45*h*UL,0]); // the gland never quite stops
     if(q>0){const f=mix(.55,.25,ss(.1,.7,I)),w=[1+.8*sin(S.t*1.3),1+.8*sin(S.t*1.7+2),1+.8*sin(S.t*1.1+4)],s=w[0]+w[1]+w[2],lone=ss(6,1.5,c.t);src.push([-.15,.55,q*(1-f),0]);c.spots.forEach((x,j)=>src.push([x,mix(.06,.16,I),q*f*mix(w[j]/s,j===0?1:0,lone),0]));}
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
     tearStep(h,src,[min(4.5,max(0,c.pool-7)*.22+(c.pool>5.2?.12:0))*h*UL*(c.hold?.3:1),2.2e-4*h,full?T_.dry/42:0,0],I>.36?4:6,b,[c.spots[0],mix(-9,c.spots[1],ss(.12,.3,I)),mix(-9,c.spots[2],ss(.3,.5,I)),mix(2.6,.5,ss(.35,.95,I))]);if(full)T_.dry=0;T_.all=0;}
