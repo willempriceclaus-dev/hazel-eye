@@ -1082,7 +1082,7 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
   else{for(int k=-2;k<=2;k++){ivec2 n=c+ivec2(k,0);if(n.x<0||n.x>=s.x)continue;float w=max(1.-abs(float(-k)-texelFetch(tM,c+ivec2(k,0),0).x),0.);if(w>0.){vec4 q=H(n);a+=q.x*w;v+=q.y*q.x*w;}}}
   v=a>0.?v/a:0.;h.x=a;h.y=v;
   if(uK==1){vec2 p=wp(c);float id=Bs(c).w;
-    vec4 V0=texelFetch(tS0,ivec2(0),0),V1=texelFetch(tS1,ivec2(0),0);bool sk=skin_(id);float dv=sk?V0.x-V1.x:V0.z-V1.z,dm=sk?V1.y:V1.w;if(dm>0.&&h.x>0.)h.x=max(h.x+clamp(dv/dm,-.004,.004)*mob(h.x),h.x*.5); // what the settling lost or gained is given back
+    vec2 vb=(vec2(c)+.5)/vec2(s);vec4 V0=textureLod(tS0,vb,0.),V1=textureLod(tS1,vb,0.);bool sk=skin_(id);float dv=sk?V0.x-V1.x:V0.z-V1.z,dm=sk?V1.y:V1.w;if(dm>0.&&h.x>0.)h.x=max(h.x+clamp(dv/dm,-.004,.004)*mob(h.x),h.x*.5); // what the settling lost or gained is given back
     for(int i=0;i<8;i++){vec4 q=uSrc[i];if(q.z<=0.)continue;float e=(p.x-q.x)/q.y;if(abs(e)>3.)continue;float yj=edgeL(p.x)+.056;if(id<1.5||id>3.5||p.x<XM+.10||p.x>XL-.05)continue;float t=(p.y-yj)/.014;h.x+=smoothstep(-1.30,-1.02,p.x)*q.z*exp(-.5*(e*e+t*t))/(6.2832*q.y*.014);}
     for(int i=0;i<8;i++){vec4 q=uDab[i];if(q.w==0.)continue;float e=length(p-q.xy)/q.z;if(e>2.6)continue;float a=q.w*exp(-e*e)/(3.1416*q.z*q.z);h.x=max(h.x+a,a<0.?h.x*.5:0.);} // drops that land, and what the lashes take up
     {float e=length((p-vec2(PL+.004,edgeL(PL)-.02))/vec2(.05,.05));h.x-=min(h.x,uEv.x*exp(-e*e)/(3.1416*.0025));} // the tear duct
@@ -1101,11 +1101,11 @@ const FS_TREL=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_F
   if(s.x<=0.){s.y=0.;s.x=0.;s.w=0.;if(uK==0&&nw>1.&&up>slopeA(p,id,s.z)*(nw>3.?.8:nw<2.5?1.25:1.))s.x=.03*d;o=s;return;}
   float f=valve(p,id,s.x)*mob(max(s.x,.7*h4))*(clamp(lap(c,z,d)-d*d*p.y/LC2,max(-s.x*2.5,-d*3.),d*3.)+texture(tL,(vec2(c)+.5)/vec2(sz_())).x);
   s.y=clamp(s.y*.80+.21*f,max(-d*1.8,-s.x*.8),d*1.8);s.x+=s.y;
-  if(nw<7.5&&skin_(id)){if(hi/d<slopeR(p,id)*1.15&&s.x<.55*d){s.x=0.;s.y=0.;s.z=1.;}else s.x=max(s.x,.004*d);} // held at the edge until it lies too flat
+  if(nw<7.5&&skin_(id)){if(hi/d<slopeR(p,id)*1.15&&s.x<.55*d&&(vn(p*13.+7.)<.745||s.x<.005*d)){s.x=0.;s.y=0.;s.z=1.;}else s.x=max(s.x,.004*d);} // held at the edge until it lies too flat
   if(!skin_(id)&&s.x<(nw<7.5?(id>2.5&&id<3.5?.00045:.0004):.0004)){s.x=0.;s.y=0.;}s.x=min(s.x,.30);s.w=s.x>0.?mob(s.x):0.;o=s;}`;
 // what stands in the eye and what stands on the skin are counted apart, or the settling would quietly move one into the other
 const FS_TSUM=TWAT+`out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float h=max(H(c).x,0.),m=h>0.?mob(h):0.;o=skin_(Bs(c).w)?vec4(h,m,0.,0.):vec4(0.,0.,h,m);}`;
-const FS_TONE=`uniform highp sampler2D tA;out vec4 o;void main(){o=textureLod(tA,vec2(.5),20.);}`;
+const FS_TONE=`in vec2 v;uniform highp sampler2D tA;out vec4 o;void main(){o=vec4(textureLod(tA,v,log2(float(textureSize(tA,0).x)/16.)).xy,textureLod(tA,vec2(.5),20.).zw);}`; // on the skin the books are kept for every 3 mm by itself, so one tear cannot feed another
 // ---- light that passes through the water: every little facet of the surface throws its patch of light onto the skin; where patches pile up it is bright, where they are spread it is dark
 const VS_TCAU=TILE+`uniform highp sampler2D tH,tB;uniform vec4 uDm,uLd;uniform ivec4 uG;out float A;flat out float W;
 float hh(ivec2 c){return texelFetch(tH,clamp(c,ivec2(0),textureSize(tH,0)-1),0).x;}
@@ -1688,7 +1688,7 @@ const DM=()=>[TR_.X0,TR_.Y0,TR_.W,TR_.H];
 const UL=1/1728; // one microlitre in cubic scene units (12 mm cubed = 1728)
 function tearInit(){const w=Q.tear||(Q.hq?1024:512),h=w>>1,q=w>>2,F=gl.RGBA32F,pp=()=>[0,1].map(()=>fbo([tex(w,h,F,1)])),n=(w,h,f=F)=>fbo([tex(w,h,f,0)]);
   Object.assign(TR_,{n:w,w,h,A:pp(),B:n(w,h),B0:n(w,h),Bd:fbo([],tex(w,h,gl.DEPTH_COMPONENT24,0,1)),D:[n(w,h,gl.R32F),n(w,h,gl.R32F)],M:n(w,h,gl.RG32F),
-    pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(1,1),n(1,1)],Q:fbo([tex(w,h,F,1)])});into(TR_.Q);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(16,8),n(16,8)],Q:fbo([tex(w,h,F,1)])});into(TR_.Q);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   TR_.Bf=fbo([TR_.B0.c[0]],TR_.Bd.d);for(const f of [...TR_.A,...TR_.U,...TR_.S]){into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}}
 const tp=(o,to,v)=>{into(to);use(o,{uDm:DM(),uTm:TR_.t,uWk:TR_.wk,uHl:TR_.hl??1,uSp:TR_.sp??1,tOn:TR_.On,uAll:TR_.all?1:0,...v});if(!o.tl)return quad();gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,2048);};
 // which squares are awake
@@ -1707,7 +1707,7 @@ function tearStep(dt,src,ev,n,dab=NO32,wk=[-.05,-9,-9,2.4]){const T_=TR_,B=T_.B.
   for(const k of [0,1]){tp(P.tmov,T_.A[1],{tH:cur(),tB:B,tM:T_.M.c[0],uK:k,uSrc:s,uDab:dab,uEv:ev,tS0:T_.S[0].c[0],tS1:T_.S[1].c[0]});flip(T_.A);}
   for(const k of [0,1]){tp(P.tsum,T_.Q,{tH:cur(),tB:B});mips(T_.Q.c[0]);tp(P.tone,T_.S[k],{tA:T_.Q.c[0]});if(!k)relax(n);}}
 // microlitres on the face, for tests
-function tearVol(){into(TR_.S[1]);const a=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,a);return (a[0]+a[2])*TR_.W*TR_.H/UL;}
+function tearVol(){into(TR_.S[1]);const a=new Float32Array(512);gl.readPixels(0,0,16,8,gl.RGBA,gl.FLOAT,a);let s=0;for(let i=0;i<512;i+=4)s+=a[i]/128;return (s+a[2])*TR_.W*TR_.H/UL;}
 
 // where the window's light ends up once it has gone through the water
 function tearLight(now){const T_=TR_;T_.all=0;if(!T_.C){const f=gl.RGBA16F;T_.C=fbo([tex(T_.w,T_.h,f,0)]);T_.C2=fbo([tex(T_.w,T_.h,f,0)]);into(T_.C2);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}const st=T_.w>700?2:1,gx=floor(T_.w/st),gy=floor(T_.h/st);
@@ -1741,7 +1741,7 @@ function cryBody(dt){const c=CR;
   // tears come one by one, from a few places along the lid, never evenly; with time more places join in
   if(c.hold){c.nx-=dt*tearRate(c.t)*(1+.45*sin(S.t*1.7)*ss(5,14,c.t));if(c.nx<=0){const n=1+floor(6*ss(1,15,c.t)+.8*random());let j=floor(random()*n);for(let k=0;k<n&&S.t-(c.tl[j]??-9)<.30;k++)j=(j+1)%n;if(S.t-(c.tl[j]??-9)>=.30){c.nx=.4+1.2*random();c.shed(j,2.6+2.5*Math.pow(random(),1.6)+1.1*c.I,max(.24,.42+.5*random()-.28*c.I));}}}else c.nx=min(c.nx,.35);
   // a lone tear hesitates under the lashes, then lets go
-  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(.24,.58,ss(.3,3.5,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(1,.55,c.I);
+  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(.24,.72,ss(.2,2.6,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(1,.55,c.I);
   const low=TR_.full&&c.pool<3.1;c.low=low||c.low&&c.pool<3.7;const any=c.low||c.hold||c.em.length||c.skin>.03||c.pool>9||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
   const I=c.I;if(I>.004||c.em.length){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
