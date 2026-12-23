@@ -167,7 +167,14 @@ float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))
 vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+.5)/n),t=float(i)*2.39996+a;return r*vec2(cos(t),sin(t));}
 // A 128 x 128 map of the nearest blocker per cell says at once whether anything can shade a point.
 // Only then is the full map read: a few taps for lit or dark, the full count for the soft edge.
-#if HQ
+#if TA
+// the last few frames are averaged, each with its own set of taps, so each can do with fewer
+#define K1 5
+#define KR 4
+#define KF 7
+#define C1 4
+#define CF 4
+#elif HQ
 #define K1 6
 #define KR 5
 #define KF 14
@@ -192,7 +199,6 @@ vec2 sSlope(mat4 M,vec3 p,vec3 N,vec3 q){vec3 t=normalize(abs(N.z)<.9?cross(N,ve
 float shadowK2(vec3 P,vec3 N,bool thin){
   vec3 p0=P+N*.010,q=sPos(uSK,p0);if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
   vec2 g=sSlope(uSK,p0,N,q);float z=q.z-.0005,tol=(abs(g.x)+abs(g.y))*CELL*.5,s=0.,c=0.;
-  if(!thin&&z+tol<=textureLod(tSKm,q.xy,0.).g)return 1.; // nothing anywhere near stands in the light: most of the face ends here
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y)*CELL,e=abs(fract(q.xy/CELL)-.5-vec2(x,y));float d=textureLod(tSKm,q.xy+o,0.).r;
     float df=z+dot(g,o)-tol-d;if(df>0.){float w=max(1.5-e.x,0.)*max(1.5-e.y,0.)*min(df*260.,1.)+1e-5;s+=d*w;c+=w;}}
   // the eyeball sits so close under the lid that the coarse test cannot tell them apart: there, look anyway
@@ -206,7 +212,6 @@ float shadowK(vec3 P,vec3 N){return shadowK2(P,N,false);}
 float shadowC(vec3 P,vec3 N){
   vec3 p0=P+N*.012;if((uSC*vec4(p0,1.)).w<.05)return 1.;vec3 q=sPos(uSC,p0);if(any(greaterThan(abs(q-.5),vec3(.499))))return 1.;
   vec2 g=sSlope(uSC,p0,N,q);float z=q.z-.0008,tol=(abs(g.x)+abs(g.y))*CELL*.5,c=0.;
-  if(z+tol*.2<=textureLod(tSCm,q.xy,0.).g)return 1.;
   for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*.0084;c+=step(textureLod(tSCm,q.xy+o,0.).r,z+dot(g,o)-tol);}
   if(c<.5)return 1.;
   float a=6.283*fract(ign(gl_FragCoord.xy+7.)+uMisc.w*.618),s=0.;
@@ -361,7 +366,7 @@ const BLUR=`#define RS max(1.,uRes.y/1440.)
 #endif
 `;
 // nearest blocker in each block of the map one step up
-const FS_SMIN=`out vec4 o;uniform sampler2D tS;uniform vec2 uN;void main(){ivec2 n=textureSize(tS,0)/ivec2(uN),b=ivec2(gl_FragCoord.xy)*n;float d=1.;for(int y=0;y<n.y;y++)for(int x=0;x<n.x;x++)d=min(d,texelFetch(tS,b+ivec2(x,y),0).r);float e=1.;if(uN.x<200.){b-=n;for(int y=0;y<n.y*3;y++)for(int x=0;x<n.x*3;x++)e=min(e,texelFetch(tS,clamp(b+ivec2(x,y),ivec2(0),textureSize(tS,0)-1),0).r);}o=vec4(d,e,0.,1.);}`; // y: nearest of this cell and the eight around it
+const FS_SMIN=`out vec4 o;uniform sampler2D tS;uniform vec2 uN;void main(){ivec2 n=textureSize(tS,0)/ivec2(uN),b=ivec2(gl_FragCoord.xy)*n;float d=1.;for(int y=0;y<n.y;y++)for(int x=0;x<n.x;x++)d=min(d,texelFetch(tS,b+ivec2(x,y),0).r);o=vec4(d);}`;
 /* every frame looks through each pixel at a slightly different spot, and what the last few frames saw is kept: many samples a pixel for the price of one.
    The older picture is moved along with the camera, and held to what the pixel's surroundings show now, so nothing smears */
 const FS_TAA=`in vec2 v;out vec4 o;uniform sampler2D tS,tH;uniform mat4 uPM;uniform vec4 uA; // uA: share of the new frame, camera moved, change of focus
@@ -370,8 +375,8 @@ vec4 cat(vec2 u){vec2 s=vec2(textureSize(tH,0)),p=u*s,c=floor(p-.5)+.5,f=p-c,w0=
   vec4 r=textureLod(tH,q,0.)*w.x*w.y+textureLod(tH,vec2(a.x,q.y),0.)*w0.x*w.y+textureLod(tH,vec2(b.x,q.y),0.)*w3.x*w.y+textureLod(tH,vec2(q.x,a.y),0.)*w.x*w0.y+textureLod(tH,vec2(q.x,b.y),0.)*w.x*w3.y;
   return r/(w.x*w.y+(w0.x+w3.x)*w.y+w.x*(w0.y+w3.y));}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(tS,0)-1;vec4 c=texelFetch(tS,p,0);vec3 k=tm(c.rgb),a=k,b=k*k;float z0=c.a,z1=c.a;
-  for(int i=0;i<9;i++){if(i==4)continue;vec4 t=texelFetch(tS,clamp(p+ivec2(i%3-1,i/3-1),ivec2(0),m),0);vec3 q=tm(t.rgb);a+=q;b+=q*q;z0=min(z0,t.a);z1=max(z1,t.a);}
-  a/=9.;vec3 s=sqrt(max(b/9.-a*a,0.))*1.25+.0015;vec2 u=v;vec4 h;
+  for(int i=0;i<4;i++){vec4 t=texelFetch(tS,clamp(p+(i<2?ivec2(i*2-1,0):ivec2(0,i*2-5)),ivec2(0),m),0);vec3 q=tm(t.rgb);a+=q;b+=q*q;z0=min(z0,t.a);z1=max(z1,t.a);}
+  a/=5.;vec3 s=sqrt(max(b/5.-a*a,0.))*1.35+.0015;vec2 u=v;vec4 h;
   if(uA.y>.5){vec2 n=v*2.-1.;vec3 d=uCamF.xyz+uCamR.xyz*n.x*uCamR.w+uCamU.xyz*n.y*uCamU.w;vec4 q=uPM*vec4(uCam.xyz+d*((c.a+uCamF.w-uCam.z)/d.z),1.);u=q.xy/q.w*.5+.5;h=max(cat(u),vec4(vec3(0.),-99.));}else h=texelFetch(tH,p,0);
   if(any(greaterThan(abs(u-.5),vec2(.5)))){o=c;return;}
   vec3 H=clamp(tm(h.rgb),a-s,a+s),r=mix(H,k,uA.x);o=vec4(r/max(1.-max(r.r,max(r.g,r.b)),.003),mix(clamp(h.a+uA.z,z0,z1),c.a,uA.x));}`;
@@ -1443,7 +1448,7 @@ function quadT(w,h,k=4){gl.enable(gl.SCISSOR_TEST);const a=Math.ceil(w/k),b=Math
 function prog(vs,fs){
   const fast=/shadowK\(|\/\*fast\*\//.test(fs);
   const p=gl.createProgram();
-  for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\n#define HQ '+(Q.hq|0)+'\n'+(fast&&t===gl.FRAGMENT_SHADER?commonFast():COMMON)+s);gl.compileShader(h);gl.attachShader(p,h);}
+  for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\n#define HQ '+(Q.hq|0)+'\n#define TA '+(Q.taa|0)+'\n'+(fast&&t===gl.FRAGMENT_SHADER?commonFast():COMMON)+s);gl.compileShader(h);gl.attachShader(p,h);}
   gl.linkProgram(p);const o={p,u:null,tl:vs===VS_TQ};progs.push(o);return o;
 }
 function ready(o){
@@ -2313,14 +2318,14 @@ const P={
 };
 // ---------- render targets ----------
 const shK=tex(Q.shadow,Q.shadow,gl.DEPTH_COMPONENT24,0,1),shC=tex(min(2048,Q.shadow),min(2048,Q.shadow),gl.DEPTH_COMPONENT24,0,1),fK=fbo([],shK),fC=fbo([],shC);
-const cells=()=>{const a=tex(512,512,gl.R32F,0,1),b=tex(128,128,gl.RG32F,0,1);return {a,b,fa:fbo([a]),fb:fbo([b])};},cK=cells(),cC=cells();
+const cells=()=>{const a=tex(512,512,gl.R32F,0,1),b=tex(128,128,gl.R32F,0,1);return {a,b,fa:fbo([a]),fb:fbo([b])};},cK=cells(),cC=cells();
 const T={};let RT=null,scale=1;
 function targets(){
   const w=max(2,Math.round(cv.width*scale)),h=max(2,Math.round(cv.height*scale));if(RT&&RT.w===w&&RT.h===h)return;
   if(RT)for(const k of RT.kill)k();
   const kill=[],tx=(...a)=>{const t=tex(...a);kill.push(()=>gl.deleteTexture(t.t));return t;},fb=c=>{const f=fbo(c);kill.push(()=>gl.deleteFramebuffer(f.f));return f;};
   const ms=gl.createFramebuffer(),rc=gl.createRenderbuffer(),rd=gl.createRenderbuffer();kill.push(()=>{gl.deleteFramebuffer(ms);gl.deleteRenderbuffer(rc);gl.deleteRenderbuffer(rd);});
-  const n=min(scale>1.9?2:Q.msaa||4,(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[0])[0]||0);
+  const n=min(scale>1.9?2:Q.msaa||(Q.taa?2:4),(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[0])[0]||0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,rc);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.RGBA16F,w,h);
   gl.bindRenderbuffer(gl.RENDERBUFFER,rd);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.DEPTH_COMPONENT24,w,h);
   gl.bindFramebuffer(gl.FRAMEBUFFER,ms);const r2=gl.createRenderbuffer();kill.push(()=>gl.deleteRenderbuffer(r2));gl.bindRenderbuffer(gl.RENDERBUFFER,r2);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,n,gl.RGBA16F,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,rc);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.RENDERBUFFER,r2);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rd);
