@@ -2532,7 +2532,7 @@ function step(dt){S.dt=dt;for(let n=max(1,Math.ceil(dt/.006)),i=0;i<n;i++){const
 
 // ---------- pacing: as many pixels as the graphics card can draw at a smooth rate ----------
 const soft=/swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU_NAME);
-const STEPS=[.22,.27,.33,.40,.48,.57,.67,.80,.9,1,1.1,1.2,1.45,1.7,2,2.4,3],ONE=STEPS.indexOf(1);
+const STEPS=Q.app?[.33,.40,.48,.57,.67,.72,.77,.82,.87,.93,1,1.07,1.15,1.23,1.32,1.45,1.6,1.8,2,2.4,3]:[.22,.27,.33,.40,.48,.57,.67,.80,.9,1,1.1,1.2,1.45,1.7,2,2.4,3],ONE=STEPS.indexOf(1);
 const gov={ref:16.7,iv:[],gpu:0,g:[],q:[],k:0,top:0,settle:1.6,cap:99,capT:0,hold:5,fps:0,man:false};
 const snap=s=>{let b=0;STEPS.forEach((x,i)=>{if(x<=s+.001)b=i;});return b;};
 const fits=k=>max(W,H)*STEPS[k]<=min(16384,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
@@ -2544,11 +2544,11 @@ const APP={on:!!Q.app,hz:0,mode:0,bg:false,up:0};
 const budget=()=>APP.on?(APP.bg?15:0):max(gov.ref,4.1);
 function governApp(ms){gov.fps=gov.fps?mix(gov.fps,1000/ms,.06):1000/ms;if(Q.fixed||gov.man||APP.bg)return;
   gov.settle-=ms/1000;if(gov.settle>0)return;gov.iv.push(ms);if(gov.iv.length<40)return;
-  const med=[...gov.iv].sort((a,b)=>a-b)[20],hz=APP.hz>30?APP.hz:1000/gov.ref,goal=APP.mode===1?max(1000/hz,1000/62):1000/hz;gov.iv=[];
+  const med=[...gov.iv].sort((a,b)=>a-b)[20],hz=APP.hz>30?APP.hz:1000/gov.ref,goal=APP.mode===1?max(1000/hz,1000/46):1000/hz;gov.iv=[];
   if(APP.mode===2){if(gov.k!==ONE)setScale(ONE);return;}
   const cost=gov.gpu||(med>goal*1.15?med:0);if(!cost)return;const lo=snap(.67),hi=APP.mode===1?max(govTop(),snap(2)):govTop(),est=k=>cost*(.16+.84*(STEPS[k]/scale)**2);
-  let k=hi;while(k>lo&&est(k)>goal*(k>gov.k?.76:.90))k--;while(k>lo&&!fits(k))k--;
-  if(k<gov.k||k>gov.k&&S.t>APP.up){if(k<gov.k)APP.up=S.t+6;setScale(k>gov.k?gov.k+1:k);if(k>gov.k)APP.up=max(APP.up,S.t+.6);}}
+  let k=hi;while(k>lo&&est(k)>goal*(APP.mode===1?.95:k>gov.k?.84:.90))k--;while(k>lo&&!fits(k))k--;
+  if(k<gov.k||k>gov.k&&S.t>APP.up){if(k<gov.k)APP.up=S.t+6;setScale(k);}}
 // Only what reaches the screen counts: a run of late frames lowers the size, steady ones raise it again. The card's own timer is used to predict, never to cut.
 function govern(ms){
   gov.fps=gov.fps?mix(gov.fps,1000/ms,.06):1000/ms;if(Q.fixed||gov.man)return;
