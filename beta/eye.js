@@ -583,7 +583,7 @@ vec2 along(vec2 p){vec2 z=vec2(p.x,slit(p).y*.9);return z+.022*vec2(vn(p*9.)-.5,
 vec4 corneo(vec2 q){vec2 i=floor(q),f=q-i;float p1=-1.,p2=-1.,h1=0.,h2=0.,e1=0.,t1=0.,l1=0.;
   for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=vec2(x,y),id=uCl.xy+i+g,h=h22(id+.5),d=f-g-.5-.50*(h-.5);float l=length(d);if(l>1.15)continue;
     float a=atan(d.y,d.x),k=h21(id+91.),n6=5.+floor(k*2.99),hx=.90/cos(mod(a+h.x*6.3,6.28318/n6)-3.14159/n6),r=(.70+.20*k)*mix(1.,hx,.75)*(1.+.045*sin(a*3.+h.y*6.3)+.020*sin(a*11.+k*20.)+.012*sin(a*23.+k*50.)),e=r-l;if(e<=0.)continue;
-    float pr=h21(id+7.),li=pow(h21(id+53.),6.);vec2 tl=h22(id+23.)-.5;
+    float pr=h21(id+7.),li=pow(h21(id+53.),9.);vec2 tl=h22(id+23.)-.5;
     float z=pr*1.0+dot(d,tl)*1.9+(.24+.4*h.y)*exp(-e*13.)+li*4.2*smoothstep(.30,.0,e)*sat(.25+dot(d/l,normalize(tl+1e-4)));
     if(pr>p1){p2=p1;h2=h1;p1=pr;h1=z;e1=e;t1=k;l1=li;}else if(pr>p2){p2=pr;h2=z;}}
   return vec4(mix(h2,h1,smoothstep(0.,max(.014,uTx*CF*2.8),e1)),e1,t1,l1*smoothstep(.30,.02,e1));}
@@ -604,7 +604,7 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
     if(f2>0.){w+=f2*(.090*rid(q*62.)*vn(q*17.)+.040*vn(q*171.));
       // a few cocci live in the furrows, just under a micrometre each
       float col=smoothstep(.80,.90,vn(p*300.+5.)*.8+.2*vn(p*2600.))*smoothstep(.02,.08,cut);if(col>0.){vec2 b=(uCl.zw+d*CF)*36.,bi=floor(b);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=bi+vec2(x,y),j=h22(g+3.);if(h21(g+8.)>col*.72)continue;float r2=dot(b-g-.2-.6*j,b-g-.2-.6*j)*4.2;if(r2<1.){float hb=sqrt(1.-r2)*.42;ba=max(ba,hb*2.4);w+=hb;}}}}
-    h+=w*UM*vis*dry*(1.+1.1*cl);}
+    h+=w*UM*vis*dry*(1.+.30*cl);}
   // the wet edge: smooth living cells, and the mouths of the oil glands
   if(mar>.01){vec2 q=p*vec2(60.,75.);h+=mar*(.22*(vn(q)-.5)+.05*(vn(p*vec2(230.,260.))-.5)+1.1*(vn(p*vec2(7.,5.))-.5)*.25+.05*(vn(p*vec2(34.,210.))-.5));
     float gx=p.x*12.5+.45*vn(vec2(p.x*5.,1.)),id=floor(gx);vec2 g=vec2((fract(gx)-.5-.16*(h11(id+5.)-.5))/12.5,(mg.y-.46-.045*(h11(id+3.)-.5)-.04*(vn(vec2(p.x*2.7,4.))-.5))*.186);float r=length(g*vec2(1.,1.+.3*h11(id)))/(.0040+.0016*h11(id+7.));
@@ -1221,7 +1221,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec4 G=bi(tG,u);vec2 gs=G.xy,gx=G.zw;
   float gl2=length(gx),cov=mix(smoothstep(0.,ed*max(gl2,.25),he),smoothstep(.0012,.0068,he),wt);if(cov<=0.){o=vec4(base,s.a);return;}
   // a true contact angle: the last hair's breadth rounds down to the skin
-  float rim=exp(-he/.0032)*(1.-wt);vec2 g=gs+gx*(.35*rim+kc-1.);{float th=exp(-max(he,0.)/.0055)*(1.-wt),rp=(1.-wt)*smoothstep(.003,.016,he)*uEn.z*.040;g+=th*(.06*vec2(vn(p.xy*71.)-.5,vn(p.xy*71.+20.)-.5)+.045*vec2(vn(p.xy*163.+3.)-.5,vn(p.xy*163.+50.)-.5)); // a thin sheet still follows the skin beneath it; a running one is never flat
+  float rim=exp(-he/.0032)*(1.-wt);vec2 g=gs+gx*(.35*rim+kc-1.);{float th=exp(-max(he,0.)/.0055)*(1.-wt),rp=(1.-wt)*smoothstep(.003,.016,he)*uEn.z*.040;g+=th*(.035*vec2(vn(p.xy*71.)-.5,vn(p.xy*71.+20.)-.5)+.018*vec2(vn(p.xy*163.+3.)-.5,vn(p.xy*163.+50.)-.5)); // a thin sheet still follows the skin beneath it; a running one is never flat
     g+=rp*(vec2(.46,.40)*vec2(vn(vec2(p.x*17.,p.y*4.6+uCam.w*4.))-.5,vn(vec2(p.x*13.+7.,p.y*6.+uCam.w*5.))-.5)+.10*vec2(vn(vec2(p.x*37.,p.y*10.+uCam.w*9.))-.5,vn(vec2(p.x*31.+7.,p.y*13.+uCam.w*10.))-.5));}
   if(uEn.w>0.&&wt>.5&&he>.003){vec2 w=p.xy*vec2(11.,12.)+vec2(uCam.w*.05,0.),ic=floor(w),r2=h22(ic+7.);if(h21(ic+3.)>1.-.11*uEn.w){vec2 b=w-ic-.3-.4*r2;float r=.05+.13*r2.x*r2.y+.03*r2.x,l=length(b)/r;if(l<1.6)g+=b/max(length(b),1e-4)*(.75*exp(-pow((l-1.)/.20,2.))-.15*exp(-l*l*2.));}} // a few bubbles ride in the pool
   {float ne=uMu.y*wt*smoothstep(.13,-.03,p.y-edgeL(p.x));g+=ne*vec2(.46*(vn(vec2(p.x*9.,p.y*6.+uCam.w*.25))-.5)+.26*(vn(vec2(p.x*21.+4.,p.y*9.-uCam.w*.2))-.5),.26*(vn(vec2(p.x*13.+9.,p.y*8.+uCam.w*.2))-.5));} // held up by every lash root along the rim, the brim is never level
@@ -1235,13 +1235,13 @@ vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureL
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
   // what it mirrors: the window with its bars, the lids and lashes around it, the lamp
   vec3 R=reflect(rd,N);vec3 A0=mat3(uEye)*vec3(0,0,1.10),mq=p+R*.42-A0,md=normalize(mq);vec4 mr=vec4(0);{vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(m2.x),abs(m2.y))<1.)mr=textureLod(tMir,.5+.5*m2,1.2);}
-  mr*=smoothstep(-.62,-.38,p.y);float cv=length(fwidth(N));vec3 rf=env(R,clamp(log2(cv*700.+1.),.2,5.))*(uKey.w/2.6);rf*=smoothstep(-.55,-.10,R.z*.5+R.y*.5+.35);rf=rf*(1.-mr.a)+mr.rgb;rf*=mix(.92,.86,wt);
+  mr*=smoothstep(-.62,-.38,p.y);float cv=length(fwidth(N));vec3 rf=env(R,clamp(log2(cv*700.+1.),.2,5.))*(uKey.w/2.6);rf*=smoothstep(-.55,-.10,R.z*.5+R.y*.5+.35);rf=rf*(1.-mr.a)+mr.rgb;rf*=mix(.82*smoothstep(.0008,.0060,he),.86,wt);
   if(wt>.3){float up=smoothstep(.05,.60,R.y),bk=.55*vn(vec2(p.x*7.,p.y*3.+4.))+.45*vn(vec2(p.x*29.+3.,p.y*9.)),ln=smoothstep(.36,.62,bk);rf*=mix(vec3(1.),mix(.10,.80,ln)*mix(vec3(1.),vec3(1.,.93,.88),.5),up*wt*smoothstep(.10,.0,p.y-edgeL(p.x)-.045));rf=mix(rf,min(rf,vec3(1.6)),wt*up);} // along the brim most of the window is hidden behind the upper lid and its lashes: it shows as short, broken glints
   vec3 lv=uCur.xyz-p;float tl=dot(lv,R);if(tl>0.){vec3 w=R*tl-lv;vec2 l=w.xy/vec2(.15,.115);float tp=l.x*(1.+.35*l.y),dd=max(abs(tp),abs(l.y)),sd=smoothstep(1.02,.90,dd);rf+=vec3(1.,.66,.36)*sd*(1.3+5.5*exp(-dot(l-vec2(0.,-.55),l-vec2(0.,-.55))*2.2))*uCur.w*1.05*(1.-mr.a);}
   if(uMu.x>0.&&wt>.4){float el=edgeL(p.x),mk=0.;for(int i=0;i<3;i++){float f=float(i),x0=-.62+.34*f,xx=(p.x-x0)/(.17+.05*f);if(abs(xx)>1.)continue;float yc=el+.030+.016*f+.018*sin(p.x*11.+f*2.+uCam.w*.11)+.009*sin(p.x*29.+f*5.),wd=.0032*(.5+1.1*vn(vec2(p.x*34.+f*9.,f)))*(1.-xx*xx);mk+=smoothstep(wd*1.9,0.,abs(p.y-yc))*(.45+.55*vn(vec2(p.x*61.,p.y*90.)));}
     {vec2 w=p.xy*vec2(17.,23.)+vec2(uCam.w*.03,0.),ic=floor(w),r2=h22(ic+31.);if(h21(ic+12.)>.86)mk+=.8*smoothstep(1.,.2,length((w-ic-.3-.4*r2)*vec2(1.,1.6))/(.05+.09*r2.x))*smoothstep(.16,.05,p.y-el);}
     bg=mix(bg,(dot(bg,vec3(.3,.6,.1))*.55+.10)*vec3(1.,.95,.84),sat(mk)*.42*uMu.x);} // fine threads and flecks of mucus, milky and half clear
-  vec3 col=bg*(1.-F)*mix(1.,.74,rim*.8*smoothstep(.004,.020,Z.w))+rf*F;
+  vec3 col=bg*(1.-F)*mix(1.,.62,rim*.9*smoothstep(.004,.020,Z.w))+rf*F;
   o=vec4(mix(base,min(col,vec3(400.)),cov),mix(s.a,p.z-uCamF.w,cov*step(.004,he)));}`;
 
 // untouched skin counts as 1; the window is wide, so its light is soft: the patches are blurred with distance through the water
@@ -1559,9 +1559,9 @@ const PT={W:2048};
 // from the wall outward, and a mouth that widens like the bell of a trumpet instead of a pipe stuck into a pipe
 function joints(L){const side=g=>g===0||g===2?0:g===1||g===4?1:-1;for(const p of L){if(side(p.g)<0||p.n<6)continue;const X=p.x[0],Y=p.y[0];let q=null,bw=0;
     for(const r of L){if(r===p||side(r.g)!==side(p.g)||(r.g>1)!==(p.g>1)||r.wx<p.wx*.8)continue;const b=r.b,m=r.wx*1.3;if(X<b[0]-m||X>b[2]+m||Y<b[1]-m||Y>b[3]+m)continue;for(let i=0;i<r.n;i++){const w=r.w[i]+r.ds*.6;if(abs(r.x[i]-X)<w&&abs(r.y[i]-Y)<w&&r.w[i]>bw&&i>0){bw=r.w[i];q=r;}}}
-    if(!q)continue;const at=new Float32Array(p.n);let out=-1;for(let i=0;i<min(p.n,60);i++){let bd=9,w=bw;for(let j=0;j<q.n-1;j++){const ax=q.x[j],ay=q.y[j],bx=q.x[j+1]-ax,by=q.y[j+1]-ay;if(abs(ax-p.x[i])>bw*2+q.ds*2||abs(ay-p.y[i])>bw*2+q.ds*2)continue;const t=clamp(((p.x[i]-ax)*bx+(p.y[i]-ay)*by)/(bx*bx+by*by),0,1),e=hypot(ax+bx*t-p.x[i],ay+by*t-p.y[i]);if(e<bd){bd=e;w=q.w[j];}}
+    if(!q)continue;const at=new Float32Array(p.n);let out=-1,ux=1,uy=0;for(let i=0;i<min(p.n,60);i++){let bd=9,w=bw,jj=0;for(let j=0;j<q.n-1;j++){const ax=q.x[j],ay=q.y[j],bx=q.x[j+1]-ax,by=q.y[j+1]-ay;if(abs(ax-p.x[i])>bw*2+q.ds*2||abs(ay-p.y[i])>bw*2+q.ds*2)continue;const t=clamp(((p.x[i]-ax)*bx+(p.y[i]-ay)*by)/(bx*bx+by*by),0,1),e=hypot(ax+bx*t-p.x[i],ay+by*t-p.y[i]);if(e<bd){bd=e;w=q.w[j];jj=j;}}if(!i){ux=q.x[jj+1]-q.x[jj];uy=q.y[jj+1]-q.y[jj];const l=hypot(ux,uy)||1;ux/=l;uy/=l;}
       at[i]=max(0,1-(bd/w)**2);if(at[i]<=.02){out=i;break;}}
-    if(out<0)continue;const s0=out*p.ds;p.at=at;p.lead=s0*12000;const w0=p.w[out],fl=.55*clamp(bw*1.5/s0,0,1)**2;for(let i=0;i<p.n;i++){const s=abs(i*p.ds-s0);if(i>out&&s>w0*7)break;p.w[i]=min(p.w[i]*(1+fl*Math.exp(-s/(w0*1.25))),bw*.95);}p.wx=max(p.wx,...p.w.slice(0,out+4));}}
+    if(out<0)continue;const s0=out*p.ds;{const dx=p.x[out]-p.x[0],dy=p.y[out]-p.y[0],k=dx*ux+dy*uy,fx=k*ux-dx,fy=k*uy-dy;if(-fx*dy+fy*dx<0)for(let i=0;i<=out;i++)at[i]=-at[i];}p.at=at; /* the sign tells which flank of the branch faces the far wall of its parent */p.lead=s0*12000;const w0=p.w[out],fl=.55*clamp(bw*1.5/s0,0,1)**2;for(let i=0;i<p.n;i++){const s=abs(i*p.ds-s0);if(i>out&&s>w0*7)break;p.w[i]=min(p.w[i]*(1+fl*Math.exp(-s/(w0*1.25))),bw*.95);}p.wx=max(p.wx,...p.w.slice(0,out+4));}}
 // sets: [paths, mask, group]; returns the list ribWin draws from and the texture the cells ride on
 function pathTex(sets,ds){const L=[];let off=0;const d=[];for(const [paths,m,g] of sets)for(const p of paths){if(p.length<3)continue;const e=even(p,ds),n=e.length,x=new Float64Array(n),y=new Float64Array(n),w=new Float32Array(n),k=new Float32Array(n),E=new Float64Array(n);let a=1e9,c=1e9,b=-1e9,f=-1e9,wx=0;
     for(let i=0;i<n;i++){const q=e[i];x[i]=q.x;y[i]=q.y;w[i]=q.w;k[i]=q.k;E[i]=i*e.ds;wx=max(wx,q.w);a=min(a,q.x);c=min(c,q.y);b=max(b,q.x);f=max(f,q.y);d.push(q.x,q.y,q.w,q.k);}
@@ -1625,10 +1625,10 @@ const newCell=s=>({s,h:random(),w:random()<.006?1:random()<.03?.3:0,nx:-1,pr:-1,
 // ---------- drawing ----------
 // tubes as a smooth field: 1 on the axis, 0 at the wall, falling on outside. Fields are added as exponentials, so tubes that meet flow into each other
 const TUBE=`const float KT=5.,E0=.0019305;
-void tube(float s,float c,float k,vec4 M,int g,float in_,out vec4 a,out vec4 b){float ph=1.-s*s-c*c;float E=max(exp(KT*max(ph,-1.25))-E0,0.)*exp(-KT*1.2*in_);a=g==0?vec4(E,E*k,0.,0.):g==1?vec4(0.,0.,E,E*k):vec4(0);b=g==2?vec4(E,E*k,E*M.x,0.):vec4(0);}`;
+void tube(float s,float c,float k,vec4 M,int g,float in_,out vec4 a,out vec4 b){float ph=1.-s*s-c*c;float E=max(exp(KT*max(ph,-1.25))-E0,0.)*exp(-KT*1.2*abs(in_)*(1.+1.9*max(s*sign(in_),0.)));a=g==0?vec4(E,E*k,0.,0.):g==1?vec4(0.,0.,E,E*k):vec4(0);b=g==2?vec4(E,E*k,E*M.x,0.):vec4(0);}`;
 const VS_TUBE=`layout(location=0) in vec4 p;layout(location=1) in vec4 q;out vec4 a;out float k,t;void main(){a=vec4(q.x,p.z,q.y,q.w);k=p.w;t=q.z;gl_Position=vec4(p.xy,0.,1.);}`;
-const FS_TUBE=TUBE+`in vec4 a;in float k,t;uniform vec4 uM;uniform int uG;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){tube(a.y,a.w,k,uM,uG,max(t,0.),o,o2);}`;
-const FS_FLOW=`in vec4 a;in float k,t;uniform vec4 uM;out vec4 o;void main(){if(abs(a.y)>1.02||a.w!=0.||t>.30)discard;o=vec4(a.xyz,uM.y);}`;
+const FS_TUBE=TUBE+`in vec4 a;in float k,t;uniform vec4 uM;uniform int uG;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){tube(a.y,a.w,k,uM,uG,t,o,o2);}`;
+const FS_FLOW=`in vec4 a;in float k,t;uniform vec4 uM;out vec4 o;void main(){if(abs(a.y)>1.02||a.w!=0.||abs(t)>.30)discard;o=vec4(a.xyz,uM.y);}`;
 // one capillary of the mesh, straight from its textures
 const VS_CAPT=`uniform sampler2D tNo,tEd;uniform ivec4 uR;uniform vec4 uQ;uniform float uTx;out vec2 a;flat out float K;out float Ve;
 void main(){int id=gl_InstanceID,k=id%3,n=id/3;ivec2 c=uR.xy+ivec2(n%uR.z,n/uR.z);vec4 e=texelFetch(tEd,ivec2(c.x*3+k,c.y),0);int j=c.y-172;ivec2 b=k==0?c:k==1?c-ivec2(1,0):(j&1)!=0?c-ivec2(0,1):c-ivec2(1,1);
