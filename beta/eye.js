@@ -1726,7 +1726,7 @@ const CR={hold:false,t:0,q:0,I:0,act:0,tap:null,pool:5,skin:0,see:null,spots:[.2
   up(){if(!this.hold)return;this.hold=false;if(S.t-this.p0<.5&&!this.em.length){this.shed(floor(random()*3),4+1.4*random(),.95);this.tapT=5;}},
   // one tear: so much water, let over the rim at one spot in so many seconds
   em:[],tr:[.05,-.42,.36,-.80,.66,-1.05,-.19],tl:[],nx:.2,shed(j,V,T){this.tl[j]=S.t;this.em.push({x:this.tr[j]+(random()+random()-1)*.035,V,T,t:0});}};
-const tearRate=t=>min(9,.8*ss(.4,1.1,t)+.16*Math.pow(t,1.3)); // tears a second after t seconds of holding: harder crying is more tears, not bigger ones
+const tearRate=t=>min(4.2,.8*ss(.4,1.1,t)+.15*Math.pow(t,1.2)); // tears a second after t seconds of holding: harder crying is more tears, not bigger ones
 function tearSee(now){const T_=TR_,g=T_.w/64;if(!T_.pb){T_.pb=[0,1,2].map(()=>{const b=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b);gl.bufferData(gl.PIXEL_PACK_BUFFER,64*32*16,gl.STREAM_READ);return {b,f:null};});gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
   const got=()=>{let p=0,s=0;const c=T_.W*T_.H/2048/UL;for(let i=0;i<2048;i++){p+=T_.see[i*4+1];s+=T_.see[i*4+3];}CR.pool=p*c;CR.skin=s*c;};
   if(now){into(T_.O);T_.see=T_.see||new Float32Array(8192);gl.readPixels(0,0,64,32,gl.RGBA,gl.FLOAT,T_.see);return got();}
@@ -1741,7 +1741,7 @@ function cryBody(dt){const c=CR;
   // tears come one by one, from a few places along the lid, never evenly; with time more places join in
   if(c.hold){c.nx-=dt*tearRate(c.t)*(1+.45*sin(S.t*1.7)*ss(5,14,c.t));if(c.nx<=0){const n=1+floor(6*ss(1,15,c.t)+.8*random());let j=floor(random()*n);for(let k=0;k<n&&S.t-(c.tl[j]??-9)<.30;k++)j=(j+1)%n;if(S.t-(c.tl[j]??-9)>=.30){c.nx=.4+1.2*random();c.shed(j,2.6+2.5*Math.pow(random(),1.6)+1.1*c.I,max(.24,.42+.5*random()-.28*c.I));}}}else c.nx=min(c.nx,.35);
   // a lone tear hesitates under the lashes, then lets go
-  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(.26,.95,ss(.1,1.3,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(1,.55,c.I);
+  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(.26,.95,ss(.1,1.3,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(1,.45,c.I);
   const low=TR_.full&&c.pool<3.1;c.low=low||c.low&&c.pool<3.7;const any=c.low||c.hold||c.em.length||c.skin>.03||c.pool>9||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
   const I=c.I;if(I>.004||c.em.length){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
