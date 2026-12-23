@@ -618,7 +618,7 @@ void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-u
 float relief(vec4 rf,vec2 asp,vec2 l,float D){if(rf.w<0.)return 1.;float fl=abs(rf.w-wL(uWb.x))<.5?uWd.x:uWc.x,h0=textureLod(tWN,vec3((.5+.5*rf.xy)*fl,rf.w),0.).w*rf.z,s=0.;
   for(int i=0;i<9;i++){float t=D*(float(i)+.6)/9.;vec2 q=rf.xy+l*t*asp;if(max(abs(q.x),abs(q.y))>.99)break;s=max(s,(textureLod(tWN,vec3((.5+.5*q)*fl,rf.w),0.).w*rf.z-h0-t)/(D*.07+t*.30));}return 1.-sat(s);}
 `;
-const FS_SKIN=SKINMAP+`uniform highp sampler2D tWet;uniform sampler2D tMir;uniform vec4 uDm;in vec3 P,N,Tg;in vec2 U;in vec2 I;flat in int S;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
+const FS_SKIN=SKINMAP+`uniform highp sampler2D tWet;uniform sampler2D tMir,tOn;uniform vec4 uDm;in vec3 P,N,Tg;in vec2 U;in vec2 I;flat in int S;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
 void main(){
   vec4 n,m,rf;vec2 dx=dFdx(U)/DU,dy=dFdy(U)/DU;maps(U,dx,dy,n,m,rf);
   // a closing lid shows skin that was tucked away: near the fold, carry on with the map of the skin above it, so no seam appears
@@ -629,7 +629,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec2 sl=n.xy*mix(1.,.55,mar);
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.50)/.092);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
-  float wf=0.,wh=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.){vec2 wj=wob(P.xy);wh=smoothstep(.0006,.0030,textureLod(tWet,wu+wj/uDm.zw,0.).x);float f=max(textureLod(tWet,wu+wj/uDm.zw,0.).z,step(.0008,textureLod(tWet,wu+wj/uDm.zw,0.).x));wf=smoothstep(.04,.80,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
+  float wf=0.,wh=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.&&textureLod(tOn,wu,0.).g>.5){vec2 wj=wob(P.xy);vec4 w4=textureLod(tWet,wu+wj/uDm.zw,0.);wh=smoothstep(.0006,.0030,w4.x);float f=max(w4.z,step(.0008,w4.x));wf=smoothstep(.04,.80,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
   sl*=1.-.42*wf*(1.-mar);vec3 Nd=normalize(Ng-(T*sl.x+B*sl.y));
   float e=I.x,hot=uPup.y,dp=uZm.z;
   // chromophores
@@ -1040,8 +1040,8 @@ float slopeR(vec2 p,float id){return id<1.5&&id>.5||id>4.5?1.15*(.88+.24*vn(p*17
 const TILE=`uniform sampler2D tOn;uniform float uAll;bool awake(int k){return uAll>.5||texelFetch(tOn,ivec2(k&63,k>>6),0).r>.5;}
 `;
 const VS_TQ=TILE+`out vec2 v;void main(){int k=gl_InstanceID;v=(vec2(k&63,k>>6)+vec2(gl_VertexID&1,gl_VertexID>>1))/vec2(64.,32.);gl_Position=awake(k)?vec4(v*2.-1.,0.,1.):vec4(9.,9.,0.,1.);}`;
-const FS_TON=`uniform highp sampler2D tA;uniform vec4 uDab[8],uDm;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float a=0.;for(int y=-1;y<=4;y++)for(int x=-2;x<=2;x++){ivec2 n=c+ivec2(x,y);if(n.x<0||n.y<0||n.x>63||n.y>31)continue;if(texelFetch(tA,n,0).x>0.)a=1.;}
-  vec2 p=uDm.xy+(vec2(c)+.5)/vec2(64.,32.)*uDm.zw;for(int i=0;i<8;i++)if(uDab[i].w!=0.&&max(abs(p.x-uDab[i].x),abs(p.y-uDab[i].y))<.18)a=1.;o=vec4(a);}`; // awake: water within two squares, or up to four squares above, because it runs down
+const FS_TON=`uniform highp sampler2D tA;uniform vec4 uDab[8],uDm;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float a=0.,f=0.;for(int y=-1;y<=4;y++)for(int x=-2;x<=2;x++){ivec2 n=c+ivec2(x,y);if(n.x<0||n.y<0||n.x>63||n.y>31)continue;vec4 q=texelFetch(tA,n,0);if(q.x>0.)a=1.;if(max(q.x,q.z)>0.)f=1.;}
+  vec2 p=uDm.xy+(vec2(c)+.5)/vec2(64.,32.)*uDm.zw;for(int i=0;i<8;i++)if(uDab[i].w!=0.&&max(abs(p.x-uDab[i].x),abs(p.y-uDab[i].y))<.18)a=1.;o=vec4(a,max(a,f),0.,0.);}`; // awake: water within two squares, or up to four squares above, because it runs down
 const REFZ=`float refz(vec2 p){float r=dot(p,p),z=sqrt(1.-min(r,.75))-max(r-.75,0.);vec3 c=mat3(uEye)*vec3(0.,0.,.445);float q=.4225-dot(p-c.xy,p-c.xy);if(q>0.)z=smx(z,c.z+sqrt(q),.012);return z;}
 `;
 const FS_TBS=`in vec3 P;in vec2 U;in vec2 I;flat in int S;out vec4 o;void main(){o=vec4(P.z,U,S==2?(I.y>.93?1.:2.):S==0&&I.y<.93?4.:5.);}`;
@@ -1812,7 +1812,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
     if(c.low||q>0)src.push([-.15,.55,(q||.45)*h*UL,0]); // the gland never quite stops
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
     tearStep(h,src,[.05*h*UL*(c.pool>2.7?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>2.7?min(3.6,(c.pool-2.5)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],5,b,[-9,-9,-9,7]);if(full)T_.dry=0;T_.all=0;}
-  if(n||mv){tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(5.5,10,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=cur();}
+  if(n||mv){tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(5.5,10,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=cur();T.skin.tOn=T_.On;}
 // where the closed lids are wet, water joins them; how far it is stretched follows the gap
 function cling(){const c=CR;c.fb=[];if(c.pool<5||S.bl&&S.bl.amp<.9)return;const n=1+floor(random()*2.4);for(let i=0;i<n;i++){const x=-.78+1.5*(i+random())/n;c.fb.push({x,hw:.07+.13*random(),g:.20+.26*random(),s:0,b:0,r:random(),m:0});}if(c.I>.3&&random()<.75)c.fb.push({x:-.85+.9*random(),hw:.010,g:.42+.34*random(),s:0,b:0,r:random(),m:1});}
 function stretch(dt){const l=CR.fb;if(!l||!l.length)return;for(let i=l.length-1;i>=0;i--){const q=l[i],u=lidU(q.x),L=F[SLOT.lid]*fUpN(u)*(1-S.blink)+cantY(q.x)-(fLoN(u)-.150*bayJ(u))*.402*S.blink-edJ(q.x);q.s=max(q.s,L/q.g);if(S.blink<.6)q.s+=dt*(q.m?1.3:4);if(q.s>=1)q.b+=dt/(q.m?.11:.06);if(q.b>=1)l.splice(i,1);}}
