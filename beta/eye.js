@@ -638,6 +638,7 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
     float on=step(.08,h11(id+20.)),oil=h11(id+31.);h+=on*mg.z*(.026*exp(-pow((r-1.35)/.55,2.))-.080*exp(-pow(r/.86,4.))+oil*.050*exp(-r*r*1.4));x2.a=on*mg.z*exp(-pow(r/1.05,4.));
     float e=smoothstep(4.,1.3,um);if(e>0.){vec2 c2=poly(p*860.,3.);h+=mar*e*UM*smoothstep(0.,.30,c2.x)*(.55+.5*c2.y);k.z=mix(k.z,c2.y,mar);k.y=mix(k.y,c2.x,mar);float g2=smoothstep(.16,.05,um);if(g2>0.)h+=mar*g2*UM*.20*rid(p*21000.+4.*vn(p*5000.));}}
   else x2.a=0.;
+  h=mix(h,h*.55,smoothstep(1.3,.30,um)); /* seen this close, horny cells are thin clear plates, nearly flat */
   h+=smooth3(tP,v);o=vec4(h,0,0,1);x2=vec4(k.z,k.w,sat(cut*2.2),x2.a);if(ba>0.)x2.g=-1.;x2.rgb=x2.rgb*.5+.5;}`;
 const FS_SKINN=FIELD+`in vec2 v;layout(location=0) out vec4 o;layout(location=1) out vec4 c;uniform sampler2D tH,tX,tV,tP;uniform vec4 uQ;uniform float uTx;
 float vb(vec2 u,int ch){vec4 a=vec4(0);vec2 e=.7/vec2(textureSize(tV,0));for(int i=0;i<4;i++)a+=textureLod(tV,u+(vec2(i&1,i>>1)*2.-1.)*e,0.);return a[ch]*.25;}
@@ -765,7 +766,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
   if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(1.,mix(.05,1.,smoothstep(.06,.70,gap))*mix(1.,.30+.70*smoothstep(.35,.62,.6*vn(vec2(U.x*8.,3.+float(S)))+.4*vn(vec2(U.x*33.,9.))),S==2?1.:.5),rm)*mix(vec3(1.),vec3(1.,.95,.89),rm);}
   if(has>0.){float wl=has*exp(-pow((I.y-.19-.02*(vn(vec2(U.x*31.,2.))-.5))/.036,2.))*smoothstep(.34,.86,.72*vn(vec2(U.x*9.,7.+float(S)*3.))+.28*vn(vec2(U.x*31.,float(S))));sp+=wl*smoothstep(.14,.75,gap)*(S==0?.13:.10)*vec3(.94,.97,1.)*uKey.w/2.6;} // where the tear film climbs the edge: thin and broken
-  if(S==2&&rm>.01&&uZm.y<9.){float bk=.60*vn(vec2(U.x*23.,4.))+.40*vn(vec2(U.x*61.,8.)),fl=vn(U*vec2(190.,240.));sp+=has*exp(-pow((I.y-.80-.10*(vn(vec2(U.x*13.,12.))-.5))/.13,2.))*smoothstep(.40,.80,bk)*(.10+.90*smoothstep(.50,.82,fl))*sat(dot(Nd,normalize(L+V)))*K*sh*.105*(1.-wf);} // moist, uneven
+  if(S==2&&rm>.01&&uZm.y<9.){float bk=.60*vn(vec2(U.x*23.,4.))+.40*vn(vec2(U.x*61.,8.)),fl=vn(U*vec2(190.,240.));sp+=has*exp(-pow((I.y-.80-.10*(vn(vec2(U.x*13.,12.))-.5))/.13,2.))*smoothstep(.40,.80,bk)*(.10+.90*smoothstep(.50,.82,fl))*sat(dot(Nd,normalize(L+V)))*K*sh*.050*(1.-wf);} // moist, uneven
   sp=mix(min(sp,vec3(.85)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.66,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
   sp+=lay;o=vec4(enc(sp*(1.-.8*pun)*(1.-.97*max(Cn,hole))),P.z-uCamF.w);dO=vec4(dif,ps*(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));o=min(max(o,-99.),99.);dO=min(max(dO,0.),40.);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
