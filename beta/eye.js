@@ -486,7 +486,7 @@ vec2 at(vec2 u){return uQ.xy+(u*2.-1.)*uQ.zw;}
 float R_(vec2 p){return (length(p)-.2)/.8;}
 // position on the resting iris in micrometres, so cells come out round
 vec2 rest(vec2 p){float r=max(R_(p),0.);return p/max(length(p),1e-4)*(.17+.335*pow(r,.904))*12000.;}
-float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;h-=.55*k.y*min(h,1.);}
+float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;h-=.43*k.y*min(h,1.);}
   // contraction furrows
   float f=0.;for(int i=0;i<5;i++){float fi=float(i);float rr=.47+.098*fi+.030*sin(a*(1.+mod(fi,3.))+fi*2.+uSeed)+.018*sin(a*5.+fi*4.);
     f+=exp(-pow((r-rr)/.024,2.))*smoothstep(.50,.82,vn(q*2.2+fi*7.+uSeed));}
@@ -510,7 +510,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   vec3 c=textureLod(tC,v,0.).rgb;c*=c;
   float ru=smoothstep(.034,.0,r);c=mix(c,vec3(.030,.014,.007),ru*.95);
   for(int i=0;i<8;i++){vec4 s=uSpot[i];float d=length((p-s.xy)*(1.+.5*vn(p*30.)))/max(s.z,1e-4);c=mix(c,uPig*(.6+.8*vn(p*60.)),s.w*smoothstep(1.,.45,d));}
-  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));c*=1.-.62*k.y;c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70);}
+  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));c*=1.-.44*k.y;c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70);}
   c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.06,1.03,.94),.22*smoothstep(.35,.7,fbm(q*2.+r*4.+uSeed+9.))); // milky stroma
   // cells, once they are large enough to see
   float vis=smoothstep(4.5,1.6,uUm);vec2 dg=vec2(0);if(vis>0.){float sunk=.30+.70*smoothstep(-.012,.030,textureLod(tH,v,min(log2(.0022/tx),6.)).r-h0);vec2 m=rest(p);float go=gold(p,r),de=.16+.56*go,on=vis*smoothstep(.02,.06,r)*smoothstep(1.02,.94,r);
