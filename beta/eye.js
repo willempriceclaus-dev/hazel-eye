@@ -57,7 +57,7 @@ const float HX=2.6,DU=4.4; // mesh half width, width of the unwrapped skin map
 const float FB=1.; // how much face there is around the globe
 const float XM=-1.47,XL=1.07,TH=.112;
 // columns of the skin mesh stand closer together at the inner corner, where the edge turns sharply
-float colX(float g){float x=mix(-HX,HX,g);return x-.052*tanh((x-XM-.02)/.065);}
+float colX(float g){float x=mix(-HX,HX,g),e=max(abs(x)-2.30,0.);x+=sign(x)*e*e*26.; /* the last columns reach far out, so a camera swung to the side still sees face */ return x-.052*tanh((x-XM-.02)/.065);}
 float lidu(float x){return sat((x-XM)/(XL-XM));}
 float bell(float u,float a,float b){float m=a/(a+b);
   return pow(max(u,1e-5),a)*pow(max(1.-u,1e-5),b)/(pow(m,a)*pow(1.-m,b));}
@@ -718,7 +718,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
     if(uEd[3].x>0.){float wg=uEd[3].x,x0=XL-.16-.20*wg;vec2 A=vec2(x0,edgeU(x0)+.046+.095*uEd[2].w),C=vec2(XL-.030,edgeU(XL-.030)+.018),B=vec2(XL+.10+.46*wg,cantY(XL)+.075+.36*wg),q=P.xy;float tb=sat((q.x-A.x)/(B.x-A.x)),tl=sat((q.x-C.x)/(B.x-C.x));float top=mix(A.y,B.y,tb)-.085*wg*sin(tb*3.1416)*(1.-.35*tb)-q.y,bot=q.y-(q.x<C.x?edgeU(q.x)+.020:mix(C.y,B.y,tl)-.040*wg*sin(tl*3.1416));ink=max(ink,smoothstep(-.0026,.0030,min(top,bot)+jt*.7)*step(q.x,B.x)*step(A.x,q.x)*(S==0?smoothstep(.012,.026,e):1.));}
     ink=sat(ink);}
   float cov=max(1.-pow(1.-min(shad,.985),1.7),ink*.985); // pigment lies on top: what it covers never gets to see the light that wanders about under the skin
-  ps*=1.-min(line,1.)*.20;a*=mix(vec3(1.),vec3(.76,.71,.68),min(line,1.));ps*=(1.-cov)*(1.-.85*cov*cov);
+  ps*=1.-min(line,1.)*.30;a*=mix(vec3(1.),vec3(.76,.71,.68),min(line,1.));ps*=(1.-cov)*(1.-.85*cov*cov);
   // occlusion
   float yc=creaseY(P.x),k=creaseK(P.x)*(1.-.97*smoothstep(0.,.92,uLid.z))*creaseV(P.x),dc=P.y-yc,ao=1.,fold=S==1?exp(-dc/.030):S==0?exp(min(dc,0.)/.055):0.;
   ao*=1.-min(k*.21*fold,.5);
