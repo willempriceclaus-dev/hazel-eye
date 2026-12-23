@@ -1154,7 +1154,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec4 Z=bi(tZ,u);vec2 wj=wob(p.xy)/uDm.zw*(1.-smoothstep(.0,.5,Z.z))*smoothstep(.25,.0,max(Z.y-.3,0.));u+=wj;Z=bi(tZ,u);near=max(near,Z.w);if(near<=1e-6&&Z.z<.01){o=vec4(base,s.a);return;}
   if(zb>max(textureLod(tB,u,0.).x+near,refz(p.xy)+Z.x*Z.z)+.014){o=s;return;} // a lash in front of the water
   // walk along the ray to the surface itself
-  float hz=0.;for(int i=0;i<2;i++){float rz=refz(p.xy),dz0=min(rz-zb,0.);hz=mix(Z.w,dz0*smoothstep(.003,.012,-dz0)+Z.x,Z.z);p=ro+rd*((mix(zb+max(hz,0.),max(rz+Z.x,zb),Z.z)-ro.z)/rd.z);u=dom(p.xy)+wj;Z=bi(tZ,u);}
+  float hz=0.;for(int i=0,m=uZm.y>1.6?2:1;i<m;i++){float rz=refz(p.xy),dz0=min(rz-zb,0.);hz=mix(Z.w,dz0*smoothstep(.003,.012,-dz0)+Z.x,Z.z);p=ro+rd*((mix(zb+max(hz,0.),max(rz+Z.x,zb),Z.z)-ro.z)/rd.z);u=dom(p.xy)+wj;Z=bi(tZ,u);}
   float px=uZm.x,wt=smoothstep(.25,.8,Z.y);
   // skin has relief of its own: the water lies in its furrows and stops at its ridges, which is what makes the outline crisp and uneven
   float re=.0011*(vn(p.xy*83.)-.5)+.0008*(vn(p.xy*190.+5.)-.5)+.00040*(vn(p.xy*520.)-.5)*smoothstep(60.,12.,px*12000.)+.00018*(vn(p.xy*1500.)-.5)*smoothstep(18.,4.,px*12000.);
@@ -1813,7 +1813,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
   for(let i=0;i<n;i++){const src=[],full=tick&&i===0;T_.all=full?1:0;
     if(c.low||q>0)src.push([-.15,.55,(q||.45)*h*UL,0]); // the gland never quite stops
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
-    tearStep(h,src,[.05*h*UL*(c.pool>2.7?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>2.7?min(3.6,(c.pool-2.5)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],5,b,[-9,-9,-9,7]);if(full)T_.dry=0;T_.all=0;}
+    tearStep(h,src,[.05*h*UL*(c.pool>2.7?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>2.7?min(3.6,(c.pool-2.5)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],4,b,[-9,-9,-9,7]);if(full)T_.dry=0;T_.all=0;}
   if(n||mv){tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(5.5,10,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=cur();T.skin.tOn=T_.On;}
 // where the closed lids are wet, water joins them; how far it is stretched follows the gap
 function cling(){const c=CR;c.fb=[];if(c.pool<5||S.bl&&S.bl.amp<.9)return;const n=1+floor(random()*2.4);for(let i=0;i<n;i++){const x=-.78+1.5*(i+random())/n;c.fb.push({x,hw:.07+.13*random(),g:.20+.26*random(),s:0,b:0,r:random(),m:0});}if(c.I>.3&&random()<.75)c.fb.push({x:-.85+.9*random(),hw:.010,g:.42+.34*random(),s:0,b:0,r:random(),m:1});}
