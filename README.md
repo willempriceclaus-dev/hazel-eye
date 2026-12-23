@@ -25,8 +25,8 @@ At 1x the picture is 46 mm wide; at 1000x it is 46 micrometres.
 
 | Zoom into | You reach |
 | --- | --- |
-| Skin | furrow net, pores and downy hair, then overlapping horny cells about 32 um across, then a few bacteria under 1 um |
-| Lashes | follicles, then overlapping cuticle scales on a shaft 70 to 120 um thick |
+| Skin | furrow net, pores and downy hair, then overlapping horny cells about 27 um across, then a few bacteria under 1 um |
+| Lashes | the round mouth of the follicle with its dark canal, then overlapping cuticle scales on a shaft 50 to 100 um thick |
 | Lid edge | oil gland openings, then the small living cells of the wet margin |
 | White of the eye | vessels, capillaries in single file, moving red cells 7.5 um wide, surface cells, goblet cells |
 | Edge of the cornea | hairpin capillary loops and pale ridges |
@@ -38,9 +38,11 @@ Sizes come from published measurements: retina from Webvision (NCBI NBK11556) an
 
 ## The crying
 
-The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 180 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide what happens; nothing is scripted except how much the gland makes.
+The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 180 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide how it moves. What is chosen for it is how much the gland makes, and where and when the brim gives way.
 
-A resting eye holds about one microlitre in the line along the lid. Crying fills it to the brim, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments and from a few places along the lid. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last tears stay where they are for a few seconds, then slip away or dry.
+A resting eye holds a little over half a microlitre in the line along the lid. Tears well up in the inner corner first and spread outward from there. The line thickens and bulges, and then it goes over a few microlitres at a time: separate tears, 2 to 3 mm wide, at uneven moments. Most start at or near the inner corner; with harder crying more places along the lid join in. Crying harder means more tears, not bigger ones. Each one waits under the lashes until its weight beats the grip of its edge, then runs, pauses and wanders down the cheek. Tears that touch become one. The picture behind the water is bent through its surface, and the window's light is gathered into a bright patch on the skin beyond it. When it stops, the last tears stay where they are for a few seconds, then slip away or dry.
+
+A blink works on the water too. The closing lids squeeze the pool along the lid and over the edge, some of it into the corner and some into the lashes, and jolt the beads close by into smaller ones. What leaves the pool is taken out of it. The lid then draws a fresh film over the eye that ripples for a moment and settles.
 
 When wet lids part after a blink, a thin sheet of water stays stretched between them, draws in at the waist and snaps. After a while fine threads of mucus drift in the pool, and the upper lashes, which touch the water at every blink, clump together.
 
