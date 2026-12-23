@@ -702,7 +702,7 @@ float wF(float a){return max(abs(a)-1.,0.);}float wL(float a){return a<0.?1.:0.;
 void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-uW[0].xy)*uW[0].zw,q1=(U-uW[1].xy)*uW[1].zw;float f0=uWa.x*wIn(q0),f1=wF(uWb.x)*wIn(q1),l1=wL(uWb.x);
   n=vec4(0);m=vec4(0);rf=vec4(0.,0.,0.,-1.);
   if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;
-    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){float ax=abs(U.x)-DU*.5+.20;vec2 u2=.5+vec2(sign(U.x)*(DU*.5-.20-ax*.8),mix(U.y,-1.42+.30*U.y,smoothstep(0.,.30,ax)))/DU;ex=smoothstep(0.,.30,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(-1.,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
+    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){float ph=mod(ex+.45,.90),mr_=ph<.45?1.:-1.;vec2 u2=.5+vec2(sign(U.x)*(DU*.5-.20-abs(ph-.45)),U.y+.22*ex)/DU;ex=smoothstep(0.,.18,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(mr_,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
 
   if(f0>0.&&f1<1.){n=mix(n,textureLod(tWN,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);m=mix(m,textureLod(tWA,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);rf=vec4(q0,1./uW[0].z,1.-l1);}
   if(f1>0.){n=mix(n,textureLod(tWN,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);m=mix(m,textureLod(tWA,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);if(f1>.5||f0<=0.)rf=vec4(q1,1./uW[1].z,l1);}}
@@ -803,7 +803,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
     vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.42*exp(-dot(z2,z2))+.50*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
     zo*=(.30+1.15*smoothstep(.20,.66,m.a))*(1.-.6*sat(uEd[0].x));
-    vec2 tl=(uZm.y<4.?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
+    vec2 tl=(uZm.y<4.&&abs(U.x)<DU*.5-.20?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
     vec3 fw_=min(max(env(Rf,2.9)*(uKey.w/2.6)-1.6,0.)*1.7,15.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
     sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.3;}
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45)*mix(1.,.35,dr);
@@ -1037,7 +1037,7 @@ void main(){
   if(uLb.y>0.){vec2 q=(pw.xy-uLa.xy)*rot(uLa.z);float s=clamp(q.x,-.5*uLa.w,.5*uLa.w);vec2 e=vec2(q.x-s,q.y-uLb.x*(s*s-uLa.w*uLa.w/12.)-uLb.x*s*s*s*.9);float d=length(e);lash=exp(-d/.0075);dn-=(rot(uLa.z)*(e/max(d,1e-5)))*.62*exp(-pow(d/.0125,2.))*smoothstep(.0,.0035,d);} // tears climb up both sides of it
   if(uEd[7].x>0.){vec2 lp=p.xy-vec2(.004,.016*uMisc.z);float rl=length(lp),er=(rl-.592)/.0042;dn+=lp/max(rl,1e-4)*uEd[7].x*(.42*exp(-er*er)-.16*exp(-pow((rl-.604)/.007,2.)));col*=1.-uEd[7].x*.10*exp(-er*er*.5);}
   vec3 nf=normalize(nw+E2W(vec3(dn,0.))+vec3(0,1,.25)*mL*1.25-vec3(0,1,-.2)*mU*.8);
-  vec3 R=reflect(rdW,nf);float fr=.024+.976*pow(1.-facing(nf,V),5.);
+  vec3 R=reflect(rdW,nf);float fr=.024+.976*pow(1.-facing(nf,V),5.);fr=mix(fr,min(fr,.13),lim*(1.-dp));
   // same lashes, seen from the cornea
   vec3 A0=E2W(vec3(0,0,1.10)),mq=pw+R*.42-A0;vec3 md=normalize(mq);vec4 mr=vec4(0);{vec2 mu2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(mu2.x),abs(mu2.y))<1.)mr=textureLod(tMir,.5+.5*mu2,mix(mix(.5,2.5,lim),3.4,tisM));}
   float lodE=mix(mix(.9,4.1,lim),mix(1.7,1.1,carW),tisM)+dry*3.4;vec3 rf=env(R,lodE)*(uKey.w/2.6);
