@@ -476,13 +476,13 @@ const FS_IRISBG=`in vec2 v;layout(location=0) out vec4 c;uniform vec3 uFib,uDeep
 void main(){vec2 p=uQ.xy+(v*2.-1.)*uQ.zw;float r=(length(p)-.2)/.8,a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float n=fbm(q*5.+r*3.+uSeed)*.6+.4*fbm(vec2(a*16.,r*3.));
   if(uKind.x>.5){c=vec4(.05+.12*n,0.,0.,1.);return;}
   vec3 d=mix(uDeep*.45,uDeep*1.1,n);d=mix(d,uCol*.30,smoothstep(uMix.x+.2,uMix.x-.1,r+(fbm(q*2.6+uSeed)-.5)*.6)*.75);c=vec4(sqrt(sat(d*uMix.w)),1.);}`;
-const FS_IRISN=`uniform float uSeed;
+const FS_IRISN=`uniform float uSeed,uUm;
 // the front layer is a web: strands that part, meet again and run on. Here and there, most of all round the collarette, a mesh of it stands open and shows the dark floor. x: strand, y: open
 vec2 web(float a,float r){float w=0.,op=0.;a+=.034*sin(r*29.+3.*vn(vec2(a*5.,2.))+uSeed)+.070*(vn(vec2(a*9.,r*8.+uSeed))-.5)+.009*(vn(vec2(a*27.,r*21.))-.5);float th_=a;r+=.022*(vn(vec2(a*7.+3.,uSeed))-.5)+.016*(vn(vec2(a*61.,r*34.))-.5);a+=.012*(vn(vec2(a*83.+5.,r*47.))-.5);for(int k=0;k<2;k++){float N=k==0?40.:74.,M=k==0?5.6:10.;vec2 q=vec2(a/6.2831853*N,r*M+float(k)*3.7),i=floor(q),f=q-i,id=i;float A=9.,B=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;c.x=mod(c.x,N);vec2 d=g+.10+.80*h22(c+uSeed*3.+float(k)*50.)-f;float l=dot(d,d);if(l<A){B=A;A=l;id=c;}else if(l<B)B=l;}
-  float e=sqrt(B)-sqrt(A);w=max(w,smoothstep(.20,.02,e)*(k==0?1.:.55));float th=(k==0?.95:.985)-.40*exp(-pow((r-.40)/.090,2.))-.12*exp(-pow((r-.64)/.11,2.)),h=h21(id+9.+uSeed);if(h>th)op=max(op,smoothstep(.05,.52,e)*(.50+.50*smoothstep(th,1.,h)));}
+  float e=sqrt(B)-sqrt(A);w=max(w,smoothstep(.20,.02,e)*(k==0?1.:.55));float th=(k==0?.95:.985)-.40*exp(-pow((r-.40)/.090,2.))-.12*exp(-pow((r-.64)/.11,2.)),h=h21(id+9.+uSeed);if(h>th)op=max(op,smoothstep(.05,mix(.20,.52,smoothstep(.8,5.,uUm)),e)*(.50+.50*smoothstep(th,1.,h)));}
   {float v1=vn(vec2(th_*96.,r*7.)),v2=vn(vec2(th_*41.+9.,r*5.));op*=1.-.55*smoothstep(.52,.78,v1)-.30*smoothstep(.62,.80,v2);} // single strands still bridge the gaps
   float m=smoothstep(.17,.32,r)*smoothstep(.97,.82,r);return vec2(w,op)*m;}
-in vec2 v;layout(location=0) out vec4 o;layout(location=1) out vec4 c2;uniform sampler2D tH,tC;uniform vec3 uPig,uFib,uCol;uniform vec4 uMix,uQ;uniform vec4 uSpot[8];uniform float uUm;
+in vec2 v;layout(location=0) out vec4 o;layout(location=1) out vec4 c2;uniform sampler2D tH,tC;uniform vec3 uPig,uFib,uCol;uniform vec4 uMix,uQ;uniform vec4 uSpot[8];
 float gold(vec2 p,float r){float a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float n=fbm(q*2.6+r*1.7+uSeed)-.5,m=fbm(q*8.+r*5.+uSeed*2.)-.5;return smoothstep(uMix.x+uMix.y,uMix.x-uMix.y*.6,r+n*.62+m*.26);}
 vec2 at(vec2 u){return uQ.xy+(u*2.-1.)*uQ.zw;}
 float R_(vec2 p){return (length(p)-.2)/.8;}
