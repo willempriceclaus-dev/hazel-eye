@@ -636,7 +636,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float mel=m.r,bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,(S==0?.04:.07)+.10*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,(S==0?.26:.40)+.62*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
   vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
-  a=mix(a,pow(a,vec3(1.13))*.90,wf*(1.-mar)); // water fills the roughness, so less light is scattered straight back
+  a=mix(a,pow(a,vec3(1.17))*.875,wf*(1.-mar)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(1.,.16,pun);
   // occlusion
@@ -659,7 +659,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.35,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
   vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.16+.52*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.34)*f1*(uKey.w/2.6)*win*so*pool;
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
-  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.92,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
+  sp=mix(min(sp,vec3(1.6)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,1.12,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
   o=vec4(enc(sp*(1.-.8*pun)),P.z-uCamF.w);dO=vec4(dif,1.-.96*pun);}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
    so the shine runs on as one streak and only stumbles at the edges */
@@ -1684,7 +1684,7 @@ async function warm(idle){const keep={...S,pan:[...S.pan],fc:[...S.fc],qc:[...S.
 const NO32=new Float32Array(32);const TR_={wk:[-.05,-9,-9,2.4],n:0,on:false,X0:-2.10,Y0:-1.60,W:3.88,H:1.94,acc:0,t:0};
 const DM=()=>[TR_.X0,TR_.Y0,TR_.W,TR_.H];
 const UL=1/1728; // one microlitre in cubic scene units (12 mm cubed = 1728)
-function tearInit(){const w=Q.tear||1024,h=w>>1,q=w>>2,F=gl.RGBA32F,pp=()=>[0,1].map(()=>fbo([tex(w,h,F,1)])),n=(w,h,f=F)=>fbo([tex(w,h,f,0)]);
+function tearInit(){const w=Q.tear||(Q.hq?1024:512),h=w>>1,q=w>>2,F=gl.RGBA32F,pp=()=>[0,1].map(()=>fbo([tex(w,h,F,1)])),n=(w,h,f=F)=>fbo([tex(w,h,f,0)]);
   Object.assign(TR_,{n:w,w,h,A:pp(),B:n(w,h),B0:n(w,h),Bd:fbo([],tex(w,h,gl.DEPTH_COMPONENT24,0,1)),D:[n(w,h,gl.R32F),n(w,h,gl.R32F)],M:n(w,h,gl.RG32F),
     pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(1,1),n(1,1)],Q:fbo([tex(w,h,F,1)])});into(TR_.Q);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   TR_.Bf=fbo([TR_.B0.c[0]],TR_.Bd.d);for(const f of [...TR_.A,...TR_.U,...TR_.S]){into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}}
@@ -1742,7 +1742,7 @@ function cryBody(dt){const c=CR;
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
   if(I>.05&&!S.bl)S.nextBlink=min(S.nextBlink,S.t+(.5+2.2*(1-I))*(.6+.8*random()));
   // the camera steps back a little so the tears have somewhere to go; never while someone is looking closely
-  const want=clamp(max(c.act>0?ss(6,16,c.pool+c.skin*2.2):0,ss(.06,.4,I)),0,1);if(S.z<1.04)c.cam=kd(c.cam,want,dt,want>c.cam?1.1:3.5);if(c.cam<.0005)c.cam=0;
+  c.wetT=c.skin>1.5?13:max(0,(c.wetT||0)-dt);const want=clamp(max(ss(0,2.5,c.wetT)*ss(0,3,c.wetT+c.skin),c.act>0?ss(6,16,c.pool+c.skin*2.2):0,ss(.06,.4,I)),0,1);if(S.z<1.04)c.cam=kd(c.cam,want,dt,want>c.cam?1.1:3.5);if(c.cam<.0005)c.cam=0;
   // break points move about, and there are more of them the harder it gets
   c.sT-=dt;if(c.sT<=0){c.sT=.6+1.3*random();const n=[-.98,-.72,-.35,-.05,.22,.50,.74];c.spots[floor(random()*3)]=n[floor(random()*7)]+(random()-.5)*.10;}
   lashes_(dt);drops_(dt);}
