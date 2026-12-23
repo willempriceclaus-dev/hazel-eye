@@ -449,7 +449,7 @@ void main(){
     if(uC.y>.5)th+=(tt-.5)*(.16+.2*q2.y);
     if(uC.y>.5)r=uA.y+(q.x-.5)*uC.x+.022*sin(th*21.+uSeed)+.016*sin(th*47.+2.)+.03*(vn(vec2(th*3.,uSeed))-.5);
     th+=uB.z*(sin(r*(6.+6.*q2.x)+q2.y*6.3)*.55+sin(r*(17.+11.*q2.z)+q.x*6.3)*.18+(vn(vec2(th*7.,r*3.+uSeed))-.5)*2.0+(q2.z-.5)*4.*(r-.3)*step(uB.y,.6)+(q2.z-.5)*1.2*r);
-    float wv=(uC.y<.5?1.:0.)*smoothstep(.34,.72,r)*smoothstep(1.02,.90,r)*(.0014+.0026*q2.x*q2.x)*sin(r*(70.+34.*vn(vec2(th*2.6,uSeed+8.)))+6.*vn(vec2(th*6.,r*2.+uSeed))+2.7*q.x+q2.y*2.2)*(.45+1.1*vn(vec2(th*2.2,uSeed+4.)));
+    float wv=(uC.y<.5?1.:0.)*smoothstep(.34,.72,r)*smoothstep(1.02,.90,r)*(.0008+.0017*q2.x*q2.x)*sin(r*(70.+34.*vn(vec2(th*2.6,uSeed+8.)))+6.*vn(vec2(th*6.,r*2.+uSeed))+4.1*q.x+q2.y*3.4)*(.45+1.1*vn(vec2(th*2.2,uSeed+4.)));
     th=push(th,r,6.2831853*(f+q.z)/uA.x,uB.x<.12?.25:uB.x<.18?.55:1.);th+=wv;
     float R=mix(.2,1.,r);p[k]=R*vec2(cos(th),sin(th));if(k==1)D.w=r;}
   vec2 tg=normalize(p[2]-p[0]+1e-9);
@@ -696,7 +696,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=has>0.&&I.y<1.?.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5):0.,rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.66:.74,S==0?.24:.26,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
   vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet)*(1.+uEd[0].z*1.25+uFx.w*.35);float line=0.;
   if(uEd[0].z>.05&&S!=1){vec2 q=vec2(P.x*.9,P.y*1.2-.35*P.x*P.x)*vec2(13.,47.)+1.3*vec2(vn(P.xy*7.),vn(P.xy*7.+9.));float h0=abs(2.*vn(q)-1.),k=uEd[0].z*smoothstep(.10,.16,I.x)*smoothstep(1.7,.9,abs(P.x+.1))*(S==2?smoothstep(.95,.25,I.x):1.);sl+=k*vec2(abs(2.*vn(q+vec2(.10,0.))-1.)-h0,(abs(2.*vn(q+vec2(0.,.10))-1.)-h0)*2.2)*2.2;line+=k*.40*smoothstep(.20,.0,h0);} // thin old skin creases like crepe
-  {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<15;i++){float f=float(i),k=h11(f*1.7+5.),big=smoothstep(.30,.90,k),a0=-1.22+.172*f+.15*(h11(f+3.)-.5),d=(an-a0-(h11(f+21.)-.5)*.55*(rr-.3))*rr+.0045*(vn(c*41.+f*3.)-.5),w=mix(.0065,.0190,big)*(.7+.6*vn(vec2(rr*11.,f))),l0=mix(.20,.25,h11(f+1.)),l1=mix(.50,1.05,big)*(.55+.45*am)+.16*h11(f+8.),m=smoothstep(l0,l0+.05,rr)*smoothstep(l1,l1-.22,rr)*smoothstep(.0,.35,am-.30*(1.-big)*h11(f+13.))*am*mix(.72,1.,big)*(.55+.45*smoothstep(.22,.55,vn(vec2(rr*8.+f*5.,f*2.))));float g=exp(-d*d/(w*w)),g2=exp(-d*d/(w*w*12.));sl-=vec2(-c.y,c.x)/rr*(d/w)*(g*1.9+g2*.22)*m;line+=(g*.55+g2*.30)*m*mix(.7,1.,big);}} // lines that fan out from the outer corner
+  {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<15;i++){float f=float(i),k=h11(f*1.7+5.),big=smoothstep(.30,.90,k),a0=-.92+.138*f+.15*(h11(f+3.)-.5),d=(an-a0-(h11(f+21.)-.5)*.55*(rr-.3))*rr+.0045*(vn(c*41.+f*3.)-.5),w=mix(.0065,.0190,big)*(.7+.6*vn(vec2(rr*11.,f))),l0=mix(.20,.25,h11(f+1.)),l1=mix(.50,1.05,big)*(.55+.45*am)+.16*h11(f+8.),m=smoothstep(l0,l0+.05,rr)*smoothstep(l1,l1-.22,rr)*smoothstep(.0,.35,am-.30*(1.-big)*h11(f+13.))*am*mix(.72,1.,big)*(.55+.45*smoothstep(.22,.55,vn(vec2(rr*8.+f*5.,f*2.))));float g=exp(-d*d/(w*w)),g2=exp(-d*d/(w*w*12.));sl-=vec2(-c.y,c.x)/rr*(d/w)*(g*1.9+g2*.22)*m;line+=(g*.30+g2*.24)*m*mix(.7,1.,big);}} // lines that fan out from the outer corner
    if(am>.01&&S==2){float e0=cantY(P.x)-bell(sat((P.x+1.9)/3.45),1.7,1.4)*.45-P.y;for(int i=0;i<4;i++){float f=float(i),y0=.105+.085*f+.020*(vn(vec2(P.x*2.3+f*7.,f))-.5)*2.+.02*P.x*(f-1.),d=e0-y0+.004*(vn(vec2(P.x*21.,f))-.5),w=.0060+.0035*f,m=am*smoothstep(-1.25,-.85,P.x+.10*f)*smoothstep(.95,.35,P.x-.06*f)*(.35+.65*vn(vec2(P.x*3.1+f*5.,9.)));float g=exp(-d*d/(w*w));sl.y+=(d/w)*g*m*.95;line+=g*m*.55;}}} // and under the lower lid
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.40)/.075);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
@@ -776,7 +776,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
 const FS_LASH=`flat in float Wt;in vec3 P,T;in vec3 Nt;in vec2 U;flat in vec3 K;in vec3 G;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
 // q.x: distance along in rows, q.y: round the shaft in scale widths. x how far below the edge above, y tone, z how close the next edge is, w tilt
 vec4 cut(vec2 q,float f2){vec2 i=floor(q);float e=9.,t=0.,w=0.,e2=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=3;x++){vec2 g=i+vec2(x,y),h=h22(g+K.y*31.);float b=q.y-g.y-.5-.62*(h.x-.5)-.5*mod(g.x,2.);if(abs(b)>1.05)continue;
-    float ed=g.x+.95*h.y+.62-.62*b*b-.38*b*b*b*b+.34*(vn(vec2(b*1.7+h.x*30.,g.x*3.1+K.y))-.5)+.13*(vn(vec2(b*6.3+h.y*30.,g.x*1.7))-.5)+f2*.05*(vn(vec2(b*31.+h.y*70.,g.x))-.5)-9.*pow(max(abs(b)-.62,0.),2.)-q.x;
+    float ed=g.x+.46*h.y+.50-.34*b*b-.16*b*b*b*b+.40*(vn(vec2(b*1.7+h.x*30.,g.x*3.1+K.y))-.5)+.13*(vn(vec2(b*6.3+h.y*30.,g.x*1.7))-.5)+f2*.05*(vn(vec2(b*31.+h.y*70.,g.x))-.5)-3.2*pow(max(abs(b)-.66,0.),2.)-q.x;
     if(ed>0.&&ed<e){e2=e;e=ed;t=h21(g+5.);w=h.x-.5;}else if(ed>0.&&ed<e2)e2=ed;}return vec4(e,t,e2,w);}
 void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=normalize(cross(t,N0));float s=length(cross(V,N0));
   float um=uZm.x*12000.,fine=smoothstep(3.4,.9,um),edge=0.,tone=.5,lip=0.,f2=smoothstep(.34,.10,um);
@@ -785,7 +785,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
     float gr=vn(vec2(q.x*.35,q.y*13.+c.y*40.))-.5,g2=f2>0.?vn(vec2(q.x*1.7,q.y*47.+c.y*90.))-.5:0.,pit=f2>0.?vn(q*vec2(9.,33.))-.5:0.;
     N=normalize(N+t*fine*(-.040+.055*(c.w)+.34*edge)+W*fine*(.030*(tone-.5)+.10*gr+f2*.07*g2)+f2*.035*pit*t);}
   fine*=1.-.55*Wt;edge*=1.-.6*Wt;float tip=smoothstep(.45,1.,U.x),nv0=max(dot(N0,V),0.);
-  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.22*(tone-.5)-.42*lip+.95*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);a=mix(a,uEd[5].rgb*(.55+.9*K.x)*(1.+.8*tip),uEd[5].w);a=mix(a,vec3(.0035,.0033,.0036),uEd[3].y*.92);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);tr=mix(tr,uEd[5].rgb*(1.+1.5*tip),uEd[5].w)*(1.-.94*uEd[3].y);
+  vec3 a=mix(vec3(.016,.0098,.0064),vec3(.040,.0215,.0120),K.x)*(1.+1.1*fine)*(1.+fine*(.22*(tone-.5)-.50*lip+.62*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);a=mix(a,uEd[5].rgb*(.55+.9*K.x)*(1.+.8*tip),uEd[5].w);a=mix(a,vec3(.0035,.0033,.0036),uEd[3].y*.92);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);tr=mix(tr,uEd[5].rgb*(1.+1.5*tip),uEd[5].w)*(1.-.94*uEd[3].y);
   vec3 L=uKey.xyz;float sh=shadowKs(P+L*.016),sc=shadowCh(P+normalize(uCur.xyz-P)*.016,N0*.2);vec3 k=uKeyC.rgb*uKey.w*sh,c=(a*.5+tr*.10)*vec3(.075,.075,.078)*2.;
   float tv=dot(t,V),cv=sqrt(max(1.-tv*tv,0.)),tl=dot(t,L),cL=sqrt(max(1.-tl*tl,0.));
   vec3 tb=normalize(t+(N-N0)*.9*fine);float bv=dot(tb,V),bc=sqrt(max(1.-bv*bv,0.)),bl=dot(tb,L),bs=sqrt(max(1.-bl*bl,0.));
@@ -807,7 +807,7 @@ const FS_FUZZ=`uniform highp sampler2D tWet;uniform vec4 uDm;in vec3 P,N;in vec2
 void main(){if(uBv.w>.5){vec2 w=(P.xy-uDm.xy)/uDm.zw;if(min(w.x,w.y)>0.&&max(w.x,w.y)<1.&&textureLod(tWet,w,0.).z>.35)discard;} // down lies flat in water
 vec3 L=uKey.xyz,cl=uCur.xyz-P,V=normalize(uCam.xyz-P);float d2=dot(cl,cl);cl/=sqrt(d2);float s=mix(.40,1.,shadowKh(P+L*.022,N*.4)),sc=mix(.40,1.,shadowCh(P+cl*.022,N*.4)),y=clamp(U.y,-1.,1.),dp=smoothstep(3.,14.,uZm.y);
   vec3 a=mix(vec3(.31,.225,.165),vec3(.56,.440,.340),K)*mix(vec3(1.),vec3(.26,.22,.20),sat(uEd[0].x*1.1)),n=normalize(W*y+normalize(cross(W,cross(V,W)))*sqrt(1.-y*y));n=normalize(mix(N,n,.25+.75*dp));
-  float um=uZm.x*12000.,f=smoothstep(3.,1.,um);if(f>0.){float x=(U.x*K*90.+.42*vn(vec2(y*1.7+K*41.,U.x*K*47.))+.14*vn(vec2(y*7.,U.x*K*170.)))*3.,fx=fract(x);a*=1.+f*(.26*smoothstep(.62,1.,fx)*(.35+.9*vn(vec2(floor(x)*3.7,y*1.4)))-.14*smoothstep(.16,.0,fx)-.03);}
+  float um=uZm.x*12000.,f=smoothstep(3.,1.,um);if(f>0.){float x=(U.x*K*90.+.27*vn(vec2(y*1.7+K*41.,U.x*K*47.))+.12*vn(vec2(y*7.,U.x*K*170.)))*3.,fx=fract(x);a*=1.+f*(.13*smoothstep(.62,1.,fx)*(.35+.9*vn(vec2(floor(x)*3.7,y*1.4)))-.07*smoothstep(.16,.0,fx)-.02);}
   vec3 c=a*(uKeyC.rgb*uKey.w*s*sat(dot(n,L)*.6+.4)+uCurC.rgb*uCur.w/(d2+.12)*sc*sat(dot(n,cl)*.6+.4)+vec3(.150,.142,.136))/PI*1.12;
   c+=(env(reflect(-V,n),4.)*.02*(uKey.w/2.6)*mix(.2,1.,s)+uCurC.rgb*uCur.w/(d2+.12)*sc*spec(n,V,cl,.4,.046)*.2)*mix(.55,1.,dp);
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
@@ -911,7 +911,7 @@ void main(){
     if(uBv.z>0.){vec2 q=((ve-.5)*3.5-uCb.xy)*uCb.zw;if(max(abs(q.x),abs(q.y))<1.){vec4 k=textureLod(tCl,.5+.5*q,0.);blood=mix(1.,k.a>.01?mix(.30,1.70-1.05*dot(k.rgb/k.a,vec3(.8,.3,.3)),k.a):.30,uBv.z);}}
     vec3 a=mix(vec3(.640,.592,.520),vec3(.655,.640,.612),smoothstep(.95,.52,r));a=mix(a,vec3(.62,.52,.40),.16*fbm(p.xy*3.1)+.10*smoothstep(.7,1.,abs(p.x)));
     a*=.93+.13*fbm(p.xy*6.)+.035*(vn(p.xy*118.)-.5)+.030*(vn(p.xy*260.)-.5);a*=.62+.76*en.z;
-    vec3 pink=mix(mix(vec3(.600,.265,.225),vec3(.670,.375,.330),smoothstep(-.115,-.03,cn.y)),mix(vec3(.735,.385,.330),vec3(.790,.480,.390),.55*fs.y),carW);pink=mix(pink,vec3(.70,.45,.40),.30*exp(-pow((cn.y+.006)/.020,2.)));pink*=(.84+.32*fbm(pw.xy*19.))*(.78+14.*fs.x);pink*=exp(-fs.z*vec3(.07,.62,.56)*.27);
+    vec3 pink=mix(mix(vec3(.600,.265,.225),vec3(.670,.375,.330),smoothstep(-.115,-.03,cn.y)),mix(vec3(.735,.385,.330),vec3(.790,.480,.390),.55*fs.y),carW);pink=mix(pink,vec3(.70,.45,.40),.30*exp(-pow((cn.y+.006)/.020,2.)));pink*=(.84+.32*fbm(pw.xy*19.))*(.78+14.*fs.x);pink*=exp(-fs.z*vec3(.07,.62,.56)*.15);
     if(irr>.05){vec4 v2=textureLod(tVe,ve,2.3)+.6*textureLod(tVe,ve,3.6);v0.r+=v2.r*irr*1.15;v0.g+=v2.g*irr*.55;} /* swollen vessels are wider, not only darker */float vf=1.-.75*tisM,deep=v0.g*vf,fine=v0.r*vf*blood,cap=v0.b*blood,mic=v0.a*blood*vf;
     float bed=.10*smoothstep(.62,1.02,abs(pw.x))+.22*smoothstep(.14,.0,cn.y)*smoothstep(-.60,-.86,pw.x)+.05*fbm(p.xy*2.3+5.); // diffuse flush toward the corners
     a*=exp(-(deep*vec3(.30,.40,.26)*(.75+.5*irr)+fine*vec3(.24,1.25,1.15)*(.62+2.1*irr+.5*dp)*pul+cap*vec3(.10,.95,.88)*(.16+1.7*irr+.75*dp)+mic*vec3(.10,.95,.88)*(.25+.75*dp)+bed*vec3(.10,.95,.90)*(1.+4.4*irr)));
