@@ -2003,7 +2003,7 @@ function lashes_(dt){const c=CR,D=c.wd;if(!D)return;let ch=false;
 const fract_=x=>x-floor(x);
 // lid edge as it stands now
 const edJ=x=>{const u=lidU(x),L=F[SLOT.lid+1]||.505,b=S.blink;return cantY(x)-mix(fLoN(u)*L,(fLoN(u)-.150*bayJ(u))*.386+.02*bayJ(u),b);};
-const fzJ=(x,y)=>{const r=hypot(x,y);let b=.80*ss(-1.20,-2.9,x)-.55*ss(.85,2.9,x)+.22*ss(-.75,-1.8,y);const g=r<.86?sqrt(1.288-r*r):.7406-.4180*(1-exp(-(r-.86)*2.778));return g+b;};
+const fzJ=(x,y)=>{const r=hypot(x,y);let b=.60*ss(-.95,-3.2,x)-.50*ss(.70,3.1,x)+.22*ss(-.75,-1.8,y);const g=r<.86?sqrt(1.288-r*r):.7406-.4180*(1-exp(-(r-.86)*2.778));return g+b;};
 // where the tips of a bunch hang; the graphics card works it out, one frame behind
 function tipOf(k){const t=CR.tips;if(!t){const y=edJ(k.x)-.3;return [k.x,y,fzJ(k.x,y)+.2];}const i=k.ld*4;return [t[i],t[i+1],t[i+2]];}
 // a point along the shaft of a lash: 0 at the root, 1 at the tip
