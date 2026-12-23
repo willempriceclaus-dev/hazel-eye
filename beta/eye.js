@@ -1171,7 +1171,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec3 N=normalize(vec3(-g,1.)),V=-rd;float nv=max(dot(N,V),.001),F=frD(nv,1.337);
   // refraction: down through the water to the skin and back to the finished picture there
   vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)+wj).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
-  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=wt<.5&&p.y<edgeL(p.x)-.03;for(int i=1;i<=7&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it
+  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=wt<.5&&p.y<edgeL(p.x)-.03,la=sk&&textureLod(tD0,v,0.).a<.92;if(la)uv=mix(v,uv,.10);for(int i=1;i<=7&&!la&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it; a lash that rises out of the water stays where it is
 vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureLod(tS,mix(uv,v,.012),0.).b); // water splits colours a little
   float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=cau(c2);
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
