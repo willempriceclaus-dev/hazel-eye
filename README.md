@@ -14,6 +14,7 @@ Open `index.html` from any web server.
 | Click or hold | Brightens the window; the pupil tightens after about 0.2 s |
 | Right-drag | Moves the camera around the eye |
 | Double-click, or 1 to 7 | Blinks and returns with another iris |
+| Hold C | Cries. A tap gives one tear; the longer you hold, the more there is. Let go and it stops, drains and dries |
 | Space, F, M | Blink, full screen, mute |
 | + and - | Raise or lower the drawing resolution by hand; 0 goes back to automatic |
 | P | Shows frame rate, graphics card and drawing size |
@@ -34,6 +35,14 @@ At 1x the picture is 46 mm wide; at 1000x it is 46 micrometres.
 | Inner corner | the caruncle (about 3.5 x 2.8 mm) with its fine hairs, the fold beside it, and the two 0.3 mm tear duct openings 6 to 6.5 mm from the corner |
 
 Sizes come from published measurements: retina from Webvision (NCBI NBK11556) and Curcio et al. 1990; lashes from L'Oreal Recherche 2009 and Na et al. 2006; eyelid skin cells from core.ac.uk 287582256; conjunctival cells from PubMed 19594558; conjunctival vessels from PMC3253734; lid glands from PMC11608626. The layout of every cell, fibre and vessel is made up, not copied from a person. It is a picture, not a medical reference.
+
+## The crying
+
+The water is a simulation, not an animation. It is one layer with real thickness over the eye, the lid and the cheek, on a grid with cells 45 micrometres wide, stepped 240 times a second. Surface tension (45 mN/m), gravity, the grip of dry and wet skin and the exact volume decide what happens; nothing is scripted except how much the gland makes.
+
+A resting eye holds a few microlitres in the line along the lid. Fill it past what the rim can hold and it breaks through at the weakest spot. A tear waits under the lashes until its weight beats the grip of its edge, then runs, pauses, wanders and leaves a wet trail that the next one follows faster. Lashes that get wet pull together in bunches, and drops slide to their tips, hang, merge and fall. The picture behind the water is bent through its surface, so big drops show the world upside down, and the window's light is gathered into a bright patch on the skin beyond them.
+
+At rest the simulation is switched off, and while you cry only the squares of the grid that hold water are worked on.
 
 ## How it stays fast
 
