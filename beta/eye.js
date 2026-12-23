@@ -1080,7 +1080,7 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
   else{for(int k=-2;k<=2;k++){ivec2 n=c+ivec2(k,0);if(n.x<0||n.x>=s.x)continue;float w=max(1.-abs(float(-k)-texelFetch(tM,c+ivec2(k,0),0).x),0.);if(w>0.){vec4 q=H(n);a+=q.x*w;v+=q.y*q.x*w;}}}
   v=a>0.?v/a:0.;h.x=a;h.y=v;
   if(uK==1){vec2 p=wp(c);float id=Bs(c).w;
-    vec4 V0=texelFetch(tS0,ivec2(0),0),V1=texelFetch(tS1,ivec2(0),0);if(V1.w>0.&&h.x>0.)h.x=max(h.x+clamp((V0.x-V1.x)/V1.w,-.004,.004)*mob(h.x),h.x*.5); // what the settling lost or gained is given back
+    vec4 V0=texelFetch(tS0,ivec2(0),0),V1=texelFetch(tS1,ivec2(0),0);bool sk=skin_(id);float dv=sk?V0.x-V1.x:V0.z-V1.z,dm=sk?V1.y:V1.w;if(dm>0.&&h.x>0.)h.x=max(h.x+clamp(dv/dm,-.004,.004)*mob(h.x),h.x*.5); // what the settling lost or gained is given back
     for(int i=0;i<8;i++){vec4 q=uSrc[i];if(q.z<=0.)continue;float e=(p.x-q.x)/q.y;if(abs(e)>3.)continue;float yj=edgeL(p.x)+.056;if(id<1.5||id>3.5||p.x<XM+.10||p.x>XL-.05)continue;float t=(p.y-yj)/.014;h.x+=smoothstep(-1.30,-1.02,p.x)*q.z*exp(-.5*(e*e+t*t))/(6.2832*q.y*.014);}
     for(int i=0;i<8;i++){vec4 q=uDab[i];if(q.w==0.)continue;float e=length(p-q.xy)/q.z;if(e>2.6)continue;float a=q.w*exp(-e*e)/(3.1416*q.z*q.z);h.x=max(h.x+a,a<0.?h.x*.5:0.);} // drops that land, and what the lashes take up
     {float e=length((p-vec2(PL+.004,edgeL(PL)-.02))/vec2(.05,.05));h.x-=min(h.x,uEv.x*exp(-e*e)/(3.1416*.0025));} // the tear duct
@@ -1100,6 +1100,8 @@ const FS_TREL=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_F
   s.y=clamp(s.y*.80+.21*f,max(-d*1.8,-s.x*.8),d*1.8);s.x+=s.y;
   if(nw<7.5&&skin_(id)){if(hi/d<slopeR(p,id)*.55&&s.x<.10*d){s.x=0.;s.y=0.;s.z=1.;}else s.x=max(s.x,.004*d);} // held at the edge until it lies too flat
   if(!skin_(id)&&s.x<(nw<7.5?(id>2.5&&id<3.5?.00045:.0004):.0004)){s.x=0.;s.y=0.;}s.x=min(s.x,.30);s.w=s.x>0.?mob(s.x):0.;o=s;}`;
+// what stands in the eye and what stands on the skin are counted apart, or the settling would quietly move one into the other
+const FS_TSUM=TWAT+`out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float h=max(H(c).x,0.),m=h>0.?mob(h):0.;o=skin_(Bs(c).w)?vec4(h,m,0.,0.):vec4(0.,0.,h,m);}`;
 const FS_TONE=`uniform highp sampler2D tA;out vec4 o;void main(){o=textureLod(tA,vec2(.5),20.);}`;
 // ---- light that passes through the water: every little facet of the surface throws its patch of light onto the skin; where patches pile up it is bright, where they are spread it is dark
 const VS_TCAU=TILE+`uniform highp sampler2D tH,tB;uniform vec4 uDm,uLd;uniform ivec4 uG;out float A;flat out float W;
@@ -1683,7 +1685,7 @@ const DM=()=>[TR_.X0,TR_.Y0,TR_.W,TR_.H];
 const UL=1/1728; // one microlitre in cubic scene units (12 mm cubed = 1728)
 function tearInit(){const w=Q.tear||1024,h=w>>1,q=w>>2,F=gl.RGBA32F,pp=()=>[0,1].map(()=>fbo([tex(w,h,F,1)])),n=(w,h,f=F)=>fbo([tex(w,h,f,0)]);
   Object.assign(TR_,{n:w,w,h,A:pp(),B:n(w,h),B0:n(w,h),Bd:fbo([],tex(w,h,gl.DEPTH_COMPONENT24,0,1)),D:[n(w,h,gl.R32F),n(w,h,gl.R32F)],M:n(w,h,gl.RG32F),
-    pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(1,1),n(1,1)]});
+    pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(1,1),n(1,1)],Q:fbo([tex(w,h,F,1)])});into(TR_.Q);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   TR_.Bf=fbo([TR_.B0.c[0]],TR_.Bd.d);for(const f of [...TR_.A,...TR_.U,...TR_.S]){into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}}
 const tp=(o,to,v)=>{into(to);use(o,{uDm:DM(),uTm:TR_.t,uWk:TR_.wk,uHl:TR_.hl??1,tOn:TR_.On,uAll:TR_.all?1:0,...v});if(!o.tl)return quad();gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,2048);};
 // which squares are awake
@@ -1700,9 +1702,9 @@ function tearStep(dt,src,ev,n,dab=NO32,wk=[-.05,-9,-9,2.4]){const T_=TR_,B=T_.B.
   tp(P.tdsp,T_.M,{tH:cur(),tB:B,tU:T_.U[0].c[0],tD:T_.lip.c[0],tZ:T_.Z.c[0],uDt:dt});
   const s=new Float32Array(32);src.slice(0,8).forEach((q,i)=>s.set(q,i*4));
   for(const k of [0,1]){tp(P.tmov,T_.A[1],{tH:cur(),tB:B,tM:T_.M.c[0],uK:k,uSrc:s,uDab:dab,uEv:ev,tS0:T_.S[0].c[0],tS1:T_.S[1].c[0]});flip(T_.A);}
-  mips(cur());tp(P.tone,T_.S[0],{tA:cur()});relax(n);mips(cur());tp(P.tone,T_.S[1],{tA:cur()});}
+  for(const k of [0,1]){tp(P.tsum,T_.Q,{tH:cur(),tB:B});mips(T_.Q.c[0]);tp(P.tone,T_.S[k],{tA:T_.Q.c[0]});if(!k)relax(n);}}
 // microlitres on the face, for tests
-function tearVol(){into(TR_.S[1]);const a=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,a);return a[0]*TR_.W*TR_.H/UL;}
+function tearVol(){into(TR_.S[1]);const a=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,a);return (a[0]+a[2])*TR_.W*TR_.H/UL;}
 
 // where the window's light ends up once it has gone through the water
 function tearLight(now){const T_=TR_;T_.all=0;if(!T_.C){const f=gl.RGBA16F;T_.C=fbo([tex(T_.w,T_.h,f,0)]);T_.C2=fbo([tex(T_.w,T_.h,f,0)]);into(T_.C2);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);}const st=T_.w>700?2:1,gx=floor(T_.w/st),gy=floor(T_.h/st);
@@ -1812,7 +1814,7 @@ function irisJobs(fC,fH,q,rr,um){const mp=fC.w*fC.h/15.7e6,L=[
 let mSleeve,mChair,mLash,mFuzz,mLashMid,mLashHi,mFuzzHi;
 const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0],y:S.rb[1],hx:S.rb[2]*1.09,hy:S.rb[3]*1.09}),frame:.80,dof:12,clickLight:true,key:[-.46,.50,.80],
   keyI:s=>3.0*(1+1.30*s.lamp)*(1+(calm?0:.03)*sin(s.t*.23)),keyC:()=>[1.,.992,.975],curI:s=>.34*(1+.9*s.lamp),curC:()=>[1.,.74,.50],
-  programs:()=>({env:prog(VS_QUAD,FS_ENV),irisBg:prog(VS_QUAD,FS_IRISBG),iris:prog(VS_IRIS,FS_IRIS),irisN:prog(VS_QUAD,FS_IRISN),vein:prog(VS_VEIN,FS_VEIN),veinW:prog(VS_VEINW,FS_VEINW),conj:prog(VS_QUAD,FS_CONJ),tube:prog(VS_TUBE,FS_TUBE),flow:prog(VS_TUBE,FS_FLOW),capT:prog(VS_CAPT,FS_CAPT),lane:prog(VS_LANE,FS_LANE),capC:prog(VS_CAPC,FS_LANE),lum:prog(VS_LUM,FS_LUM),ret:prog(VS_QUAD,FS_RET),deep:prog(VS_QUAD,FS_DEEP),tbs:prog(VS_SKIN,FS_TBS),tbg:prog(VS_GLOBE,FS_TBG),tbf:prog(VS_FLOOR,FS_TBF),tlip:prog(VS_QUAD,FS_TLIP),tfix:prog(VS_QUAD,FS_TFIX),tpre:prog(VS_TQ,FS_TPRE),tblur:prog(VS_TQ,FS_TBLUR),tvel:prog(VS_TQ,FS_TVEL),tdsp:prog(VS_TQ,FS_TDSP),tmov:prog(VS_TQ,FS_TMOV),tlam:prog(VS_TQ,FS_TLAM),tlb:prog(VS_TQ,FS_TLB),trel:prog(VS_TQ,FS_TREL),tone:prog(VS_QUAD,FS_TONE),tcau:prog(VS_TCAU,FS_TCAU),tcab:prog(VS_TQ,FS_TCAB),water:prog(VS_QUAD,'/*fast*/'+LIGHT+FS_WATER),tsee:prog(VS_QUAD,FS_TSEE),tsur:prog(VS_TQ,FS_TSUR),tgrd:prog(VS_TQ,FS_TGRD),ton:prog(VS_QUAD,FS_TON),ttip:prog(VS_TIP,FS_TIP),bead:prog(VS_BEAD,'/*fast*/'+LIGHT+FS_BEAD),fur:prog(VS_FUR,FS_FUR),pit:prog(VS_PIT,FS_PIT),
+  programs:()=>({env:prog(VS_QUAD,FS_ENV),irisBg:prog(VS_QUAD,FS_IRISBG),iris:prog(VS_IRIS,FS_IRIS),irisN:prog(VS_QUAD,FS_IRISN),vein:prog(VS_VEIN,FS_VEIN),veinW:prog(VS_VEINW,FS_VEINW),conj:prog(VS_QUAD,FS_CONJ),tube:prog(VS_TUBE,FS_TUBE),flow:prog(VS_TUBE,FS_FLOW),capT:prog(VS_CAPT,FS_CAPT),lane:prog(VS_LANE,FS_LANE),capC:prog(VS_CAPC,FS_LANE),lum:prog(VS_LUM,FS_LUM),ret:prog(VS_QUAD,FS_RET),deep:prog(VS_QUAD,FS_DEEP),tbs:prog(VS_SKIN,FS_TBS),tbg:prog(VS_GLOBE,FS_TBG),tbf:prog(VS_FLOOR,FS_TBF),tlip:prog(VS_QUAD,FS_TLIP),tfix:prog(VS_QUAD,FS_TFIX),tpre:prog(VS_TQ,FS_TPRE),tblur:prog(VS_TQ,FS_TBLUR),tvel:prog(VS_TQ,FS_TVEL),tdsp:prog(VS_TQ,FS_TDSP),tmov:prog(VS_TQ,FS_TMOV),tlam:prog(VS_TQ,FS_TLAM),tlb:prog(VS_TQ,FS_TLB),trel:prog(VS_TQ,FS_TREL),tone:prog(VS_QUAD,FS_TONE),tcau:prog(VS_TCAU,FS_TCAU),tcab:prog(VS_TQ,FS_TCAB),water:prog(VS_QUAD,'/*fast*/'+LIGHT+FS_WATER),tsee:prog(VS_QUAD,FS_TSEE),tsur:prog(VS_TQ,FS_TSUR),tsum:prog(VS_TQ,FS_TSUM),tgrd:prog(VS_TQ,FS_TGRD),ton:prog(VS_QUAD,FS_TON),ttip:prog(VS_TIP,FS_TIP),bead:prog(VS_BEAD,'/*fast*/'+LIGHT+FS_BEAD),fur:prog(VS_FUR,FS_FUR),pit:prog(VS_PIT,FS_PIT),
     skinH:prog(VS_QUAD,FS_SKINH),skinN:prog(VS_QUAD,FS_SKINN),fund:prog(VS_QUAD,FS_FUND),fuzz:prog(VS_FUZZ,LIGHT+FS_FUZZ),chair:prog(VS_CHAIR,LIGHT+FS_FUZZ),sleeve:prog(VS_SLEEVE,LIGHT+FS_SKIN),pSkin:prog(VS_SKIN,FS_PROBE),pGlobe:prog(VS_GLOBE,'#define PROBE\n'+LIGHT+FS_GLOBE)}),
   bakes(){
     const n=Q.skin,drop=(...x)=>x.forEach(t=>gl.deleteTexture(t.t)),blendMax=on=>{if(on){gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE);}else{gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.BLEND);}};
