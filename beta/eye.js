@@ -146,14 +146,14 @@ vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+.5)/n),t=float(i)*2.399
 // A 128 x 128 map of the nearest blocker per cell says at once whether anything can shade a point.
 // Only then is the full map read: a few taps for lit or dark, the full count for the soft edge.
 #if HQ
-#define K1 7
-#define KR 6
+#define K1 6
+#define KR 5
 #define KF 14
 #define C1 4
 #define CF 8
 #else
-#define K1 7
-#define KR 6
+#define K1 6
+#define KR 5
 #define KF 9
 #define C1 4
 #define CF 5
