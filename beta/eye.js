@@ -70,7 +70,7 @@ float loB(float x){return cantY(x)-fLo(lidu(x))*.52;}
 const float PU=-.965,PL=-.925;float papil(float x,float c){float d=(x-c)/.052;return exp(-d*d);}
 float thick(float x){float u=lidu(x);return TH*(smoothstep(0.,.05,u)*.55+.45*smoothstep(.06,.22,u))*smoothstep(1.,.84,u);}
 // from the outer edge of the rim to where the skin proper begins, and how far beyond the edge the first lashes stand
-const float LR=.050;float rimC(float th){return .0015+.0725*smoothstep(0.,.05,th);}
+float LR(float s){return s>0.?.036:.046;}float rimC(float th){return .0015+.0725*smoothstep(0.,.05,th);}
 float globeZ(vec2 p){float r=dot(p,p),z=sqrt(1.-min(r,.80))-max(r-.80,0.)*.9;vec3 c=uGaze.xyz*.445;vec2 q=p-c.xy;float k=.4225-dot(q,q);if(k>0.)z=smx(z,c.z+sqrt(k),.012);return z;}
 float creaseY(float x){float u=sat((x+1.62)/3.2);return cantY(x)+.02+bell(u,.52,.50)*(.68+uLid.w)+.030*(vn(vec2(x*2.3+7.,2.))-.5)+.013*(vn(vec2(x*7.1,5.))-.5)+.006*(vn(vec2(x*19.,8.))-.5);}
 // skin that hides in the fold while the eye is open is left out of the unwrapped map
@@ -115,7 +115,7 @@ vec3 skinP(int s,float x,float b,out vec2 uv,out vec2 info){
   if(b<MB){float m=b/MB,w=smoothstep(0.,.05,th),cl=smoothstep(.45,1.,uLid.z);
     /* the rim has the real thickness of the lid. From the eye outward: a tight inner edge that turns in against the eyeball, a narrow, nearly flat margin,
        a rounded outer edge that runs into the skin where the lashes stand. It stands square to the lid plate, so how much of it shows follows from the curve of the lid, the gaze and the camera */
-    float wb=((vn(vec2(x*8.+float(s)*9.,3.))-.5)*.010+(vn(vec2(x*27.,float(s)))-.5)*.004)*w*(1.-cl);
+    float wb=((vn(vec2(x*8.+float(s)*9.,3.))-.5)*.010+(vn(vec2(x*27.,float(s)))-.5)*.0016)*w*(1.-cl);
     vec2 pa=vec2(x,ye+sg*((s==0?.024:.012)*w*(1.-cl)+wb)),q=vec2(x,ye+sg*RC);vec3 A=s==0?upperS(pa):lowerS(pa),O=s==0?upperS(q):lowerS(q);
     vec3 n=normalize(vec3(A.x*.90,A.y*.92*(1.-.94*cl),A.z)),v=normalize(vec3(0.,sg,0.)-n*(sg*n.y)),I=A-n*th;I.z=mix(I.z,globeZ(I.xy)+.0012,w);
     if(s==2)I+=vec3(0.,.016,-.012)*(1.-smoothstep(0.,.03,th)); // past the corners the lids overlap, so no hairline of background shows between them
@@ -129,8 +129,8 @@ vec3 skinP(int s,float x,float b,out vec2 uv,out vec2 info){
 }
 /* root frame for lashes: the root sits exactly on the lip */
 void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec3 T,out vec3 Ns){
-  float th=thick(x),RC=rimC(th),m=clamp((LR+row+th)/(RC+th),0.,1.);int k=s>0.?0:2;vec2 a,b;
-  float ed=s>0.?edgeU(x):edgeL(x),q=LR+row-RC,tt=s>0.?q/max(creaseY(x)-ed-RC,.002):q/(2.7+ed-RC);if(s<0.)tt=(-.3+sqrt(.09+2.8*max(tt,0.)))/1.4;
+  float th=thick(x),RC=rimC(th),m=clamp((LR(s)+row+th)/(RC+th),0.,1.);int k=s>0.?0:2;vec2 a,b;
+  float ed=s>0.?edgeU(x):edgeL(x),q=LR(s)+row-RC,tt=s>0.?q/max(creaseY(x)-ed-RC,.002):q/(2.7+ed-RC);if(s<0.)tt=(-.3+sqrt(.09+2.8*max(tt,0.)))/1.4;
   float bb=q<0.?m*MB:MB+(1.-MB)*sat(tt);P=skinP(k,x,bb,a,b);
   {vec3 X=skinP(k,x+.006,bb,a,b)-P,Y=skinP(k,x,bb+.004,a,b)-P;Ns=normalize(cross(X,Y)*(k==2?-1.:1.)+vec3(0,0,1e-9));if(Ns.z<-.5)Ns=-Ns;} // which way the skin really faces here
   float y=s>0.?edgeU(x):edgeL(x),x2=x+.01,y2=s>0.?edgeU(x2):edgeL(x2);T=normalize(vec3(.01,(y2-y)*.6,faceZ(vec2(x2,y2))-faceZ(vec2(x,y))));
@@ -271,7 +271,7 @@ layout(location=4) in vec4 wt; // wet: pull sideways, how wet, droop
 flat out float Wt;
 out vec3 P,T;out vec3 W,Nt;out vec2 U;flat out vec3 K;out vec3 G; // sides of a tube are numbered from 2 up, the two edges of a flat ribbon -1 and 1
 void main(){
-  float t=g.x*mix(1.,g.x,.45),L=a.w,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*(1.14-.20*smoothstep(0.,.30,t))*(uPass==0||uPass==3?1.:.15+.85*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
+  float t=g.x*mix(1.,g.x,.45),L=a.w,e=.034/L;vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,t,D,Q,R,X,Ns);Wt=wt.y;float r=c.x*.88*(1.14-.20*smoothstep(0.,.30,t))*(uPass==0||uPass==3?1.:.45+.55*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.72);
   G=vec3(t*L,r,0.);r+=uPass==0?max(.00016-r*.03,.45*uZm.x):0.;
   vec3 V=normalize(uPass==0?uCam.xyz-C:uPass==1?uKey.xyz:uPass==2?uCur.xyz-C:mat3(uEye)*vec3(0.,0.,1.1)-C);
   W=normalize(cross(D,V));P=C+W*r*g.y;T=D;Nt=V;
@@ -284,7 +284,7 @@ out vec3 P,N,Tg;out vec2 U;out vec2 I;flat out int S;
 void main(){float u=g.x,th=(g.y-2.)*6.2831853,f=fract(c.y*7.),wv=.30*sin(th+c.y)+.12*sin(th*3.+c.y*3.);vec3 R,X,Ns,D,Q,C=shaft(a,b,c,wt,(.034+c.x*(-.8+u*(2.7+1.5*f)*(1.+wv)))/a.w,D,Q,R,X,Ns);Q=normalize(Q-D*dot(Q,D));vec3 Z=cross(D,Q),dir=cos(th)*Q+sin(th)*Z;
   float w=1.+.16*sin(th*2.+c.y*5.)+.10*sin(th*3.+c.y*11.),fl=pow(1.-u,2.),r=c.x*(.955+.12*sin(u*3.1416)*w+1.15*fl*w);
   P=C+dir*r;P-=Ns*(max(dot(P-R,Ns),0.)*fl*.9+c.x*.30*fl);
-  N=normalize(mix(dir+D*.30,Ns,smoothstep(.0,.8,fl)));Tg=normalize(X);float base=a.y>0.?upB(a.x):loB(a.x),ee=LR+a.z;U=vec2(a.x,base+(a.y>0.?ee:-ee))+(P.xy-R.xy);I=vec2(ee,1.);S=a.y>0.?0:2;gl_Position=proj(P);}`;
+  N=normalize(mix(dir+D*.30,Ns,smoothstep(.0,.8,fl)));Tg=normalize(X);float base=a.y>0.?upB(a.x):loB(a.x),ee=LR(a.y)+a.z;U=vec2(a.x,base+(a.y>0.?ee:-ee))+(P.xy-R.xy);I=vec2(ee,1.);S=a.y>0.?0:2;gl_Position=proj(P);}`;
 // downy hair that grows out of the skin itself
 const VS_FUZZ=VS_PASS+`layout(location=0) in vec2 g;layout(location=1) in vec4 a; // x, b, strip, length
 layout(location=2) in vec4 b; // angle, lift, phase, tone
@@ -376,7 +376,7 @@ void main(){if(textureLod(tDc,v,3.).a<.002){o=vec4(0);return;}float u=uRes.y/(2.
     k+=L(.080*u)*vec3(.143,.215,.289)+L(.22*u)*vec3(.150,.316,.324)+L(.433*u)*vec3(.207,.198,.024)+L(.753*u)*vec3(.180,.027,.003)+G(1.5*u)*vec3(.220,.004,0.);
 #endif
   o=vec4(k,1.);}`;
-const FS_SSS=`in vec2 v;out vec4 o;uniform sampler2D tS,tD0,tK;void main(){vec4 s=texture(tS,v),d=texture(tD0,v);vec3 c=dec(s.rgb);if(d.a>.003){vec3 r0=vec3(.10,.24,.36),r1=mix(r0,vec3(.66,.72,.78),uZm.z);c+=d.rgb*r1+textureLod(tK,v,0.).rgb*d.a*(1.-r1)/(1.-r0);}o=vec4(min(c,vec3(400.)),s.a);}`;
+const FS_SSS=`in vec2 v;out vec4 o;uniform sampler2D tS,tD0,tK;void main(){vec4 s=texture(tS,v),d=texture(tD0,v);vec3 c=dec(s.rgb);if(d.a>.003){vec3 r0=vec3(.10,.24,.36),r1=mix(r0,vec3(.66,.72,.78),uZm.z);c+=d.rgb*r1+textureLod(tK,v,0.).rgb*pow(vec3(d.a),vec3(.86,1.06,1.03))*(1.-r1)/(1.-r0);}o=vec4(min(c,vec3(400.)),s.a);}`;
 
 const FS_FILM=FILM.replace('x*=.92;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return sat(a/b);','x*=.86;vec3 a=x*(2.40*x+.075),b=x*(2.36*x+.62)+.155;return sat(a/b);')+`void main(){vec2 q=v-.5;float asp=uRes.x/uRes.y;float r2=dot(q*vec2(asp,1.),q*vec2(asp,1.));
   vec2 ca=q*r2*.00055;vec3 c=scene(v);if(r2>.10){vec3 p0=plain(v);c.r=max(c.r+plain(v+ca).r-p0.r,0.);c.b=max(c.b+plain(v-ca).b-p0.b,0.);}
@@ -544,7 +544,7 @@ const VS_PIT=`layout(location=0) in vec4 a;layout(location=1) in vec4 b;out vec2
 const FS_PIT=`in vec2 q;flat in vec4 K;layout(location=0) out vec4 o; // K: depth, rim, kind, seed
 void main(){vec2 p=q*mat2(1.,.25*sin(K.w*9.),0.,1.+.35*sin(K.w*5.));float a=atan(p.y,p.x),r=length(p)*(1.+.16*sin(a*2.+K.w*7.)+.10*sin(a*3.+K.w*3.)+.12*(vn(p*3.+K.w*9.)-.5));
   float pit=exp(-pow(r/.78,3.2)),rim=exp(-pow((r-1.18)/.38,2.)),dome=exp(-r*r*.55);
-  if(K.z>1.5){o=vec4(K.y*1.7*dome*100.,0.,dome*.40,0.)*smoothstep(2.15,1.2,length(q));return;}
+  if(K.z>1.5){r=length(p);o=vec4(K.y*(1.5*exp(-pow((r-.66)/.30,2.))-1.9*exp(-r*r*.34))*100.,0.,exp(-r*r*.8)*.45,.34*exp(-r*r*.55))*smoothstep(2.15,1.2,length(q));return;} // a lash root: a shallow dent, a thin collar round the shaft, darker skin where the shaft shows through
   o=K.z<.5?vec4((-K.x*pit+K.y*rim)*100.,pit*.9,0.,0.):vec4((K.y*1.7*dome*(1.-.8*smoothstep(.62,.20,r))-K.x*exp(-pow(r/.40,2.)))*100.,exp(-pow(r/.36,2.)),dome*.55,exp(-pow(r/.46,2.)));o*=smoothstep(2.15,1.2,length(q));}`;
 /* the surface itself, at whatever magnification is asked for. Heights are in hundredths of a unit (120 um).
    glyphic net: furrows join neighbouring points of an uneven triangular lattice, so plateaus come out as
@@ -636,7 +636,7 @@ void main(){
   if(S==0){float x=P.x,dU=cantY(x)+fUp(lidu(x))*.425-edgeU(x),w=smoothstep(.34,.03,creaseY(x)-P.y)*smoothstep(.002,.02,abs(dU));if(w>0.){vec4 n2,m2,r2;maps(U-vec2(0.,dU),dx,dy,n2,m2,r2);n=mix(n,n2,w);m=mix(m,m2,w);if(w>.5)rf=r2;}}
 float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 Ng=normalize(N),T=normalize(Tg-Ng*dot(Ng,Tg)),B=cross(Ng,T),V=normalize(uCam.xyz-P);
-  float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5),rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(.74,.36,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
+  float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5),rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.86:.74,S==0?.44:.36,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
   vec2 sl=n.xy*mix(mix(1.,.60,rm),.14,wet);
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.40)/.075);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
@@ -647,13 +647,15 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float mel=m.r,bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,.030+.05*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,.36+.26*smoothstep(.55,.12,I.y)+.55*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
   vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12));
-  if(mar>0.){float q=U.x*64.+1.8*vn(vec2(U.x*23.,I.y*2.5)),cp=smoothstep(.10,.015,abs(vn(vec2(q,I.y*1.7+3.))-.5))*(.35+.65*vn(vec2(U.x*9.,4.))),mj=exp(-pow((I.y-.27-.06*(vn(vec2(U.x*14.,1.))-.5))/.055,2.));a*=mix(vec3(1.),vec3(.955,.955,1.0)*exp(-vec3(.03,.42,.40)*(cp*.50+mj*.34)),mar);} // living rim: fine vessels across it, a pinker line where skin turns into mucosa
+  float cpv=0.,mjv=0.;if(mar>0.){float q=U.x*64.+1.8*vn(vec2(U.x*23.,I.y*2.5)),cp=smoothstep(.10,.015,abs(vn(vec2(q,I.y*1.7+3.))-.5))*(.35+.65*vn(vec2(U.x*9.,4.))),mj=exp(-pow((I.y-.27-.06*(vn(vec2(U.x*14.,1.))-.5))/.055,2.));cpv=cp;mjv=mj;a*=mix(vec3(1.),S==0?vec3(.950,.950,.985):vec3(.975,.965,.955),mar);} // living rim: fine vessels across it, a pinker line where skin turns into mucosa
+  // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
+  float ps=1.;if(rm>0.){ps=(1.-(S==0?.40*smoothstep(.25,-.75,Nd.y):0.)*rm)*(1.-.40*rm*exp(-I.y/.085))*(1.-mar*(.24*cpv+.12*mjv))*(1.-rm*.16*(fbm(U*vec2(46.,80.))-.45));}
   a=mix(a,pow(a,vec3(1.05))*.965,wf*(1.-mar)*(1.-.62*wh)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(vec3(1.),vec3(.42,.20,.17),pun);
   // occlusion
   float yc=creaseY(P.x),k=creaseK(P.x)*(1.-.97*smoothstep(0.,.92,uLid.z))*creaseV(P.x),dc=P.y-yc,ao=1.,fold=S==1?exp(-dc/.030):S==0?exp(min(dc,0.)/.055):0.;
-  ao*=1.-min(k*.21*fold,.5);if(has>0.)ao*=mix(1.,S==0?.60:.84,rm*smoothstep(.85,.15,I.y))*(1.-.42*has*exp(-I.y/.075)); // it darkens as it turns under and in against the eye
+  ao*=1.-min(k*.21*fold,.5);
   if(S!=1)ao*=1.-.80*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x)); // shut: one fine dark line where the lids meet
  ao*=1.-.22*exp(-pow(length((P.xy-vec2(-1.46,-.12))*vec2(1.,1.6))/.10,2.));
   ao*=1.-.62*pun;
@@ -667,7 +669,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 am=mix(vec3(.128,.140,.150),vec3(.134,.155,.174),Nd.y*.5+.5)*1.36+vec3(.028,.026,.024)*max(Nd.x,0.); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
-  vec3 dif=a*E*ao*cao;
+  vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
   float oil=mix(m.a,1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.35,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
@@ -676,7 +678,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
   if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf));}
   sp=mix(min(sp,vec3(.85)),sp,wet)*mix(1.,.62,dp*wet)*mix(1.,.66,wf*(1.-mar))*(1.-.90*wh*(1.-mar)); // under standing water the skin itself has no shine left, only the water has
-  o=vec4(enc(sp*(1.-.8*pun)),P.z-uCamF.w);dO=vec4(dif,(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));}`;
+  o=vec4(enc(sp*(1.-.8*pun)),P.z-uCamF.w);dO=vec4(dif,ps*(1.-.45*pun)*(S==1?1.:1.-.86*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x))));}`;
 /* a lash: a dark glossy shaft under 6 to 8 layers of thin flat scales. Each lies almost level and overlaps the next like a roof tile, free edge toward the tip,
    so the shine runs on as one streak and only stumbles at the edges */
 const FS_LASH=`flat in float Wt;in vec3 P,T;in vec3 Nt;in vec2 U;flat in vec3 K;in vec3 G;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
@@ -705,7 +707,8 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   float nv=facing(N,V),fr=.046+.954*pow(1.-nv,5.)*.42,ro=calmR(N,mix(.24,.20,f2));vec3 R=reflect(-V,N),ev=env(R,mix(3.4,mix(1.6,5.6,sqrt(ro)),fine));ev=mix(ev*smoothstep(.6,5.,max(ev.r,ev.b)),ev*smoothstep(.1,3.,max(ev.r,ev.b)),fine);
   c+=ev*vec3(1.,.90,.80)*mix(.06,.22,fine)*fr*(uKey.w/2.6)*mix(.18,1.,sh)*mix(1.,.55,tip)*(1.-.30*edge*fine);c*=mix(1.,.72,Wt);c+=Wt*(k*mix(.025,.08,fine)*pow(sat(dot(N0,normalize(L+V))),mix(8.,90.,fine))+.06*min(env(R,2.5)*(uKey.w/2.6),vec3(3.))*(.02+.45*pow(sat(1.-nv0),5.))*mix(.18,1.,sh));c+=uCurC.rgb*at*sc*spec(N,V,cl,calmR(N,.30),.046)*.7;
   // where it leaves the skin it stands in its own shade and a little oil
-  float up=smoothstep(.034,.085,G.x);c*=mix(.55,1.,up);{vec3 sk=vec3(.50,.26,.20)*(k*.26+vec3(.13));c=mix(sk,c,smoothstep(.033,.058,G.x+.010*(vn(vec2(U.y*3.,K.y*9.))-.5)));} // the first bit still lies under a thin layer of skin
+  float up=smoothstep(.034,.085,G.x);c*=mix(.55,1.,up);// it sinks into the skin over a few pixels instead of ending in a cap
+  {float fd=clamp(uZm.x*15.,.0010,.016);if((G.x-.034)/fd+.12<ign(gl_FragCoord.xy))discard;}
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_FUZZ=`uniform highp sampler2D tWet;uniform vec4 uDm;in vec3 P,N;in vec2 U;in vec3 W;flat in float K;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
 void main(){if(uBv.w>.5){vec2 w=(P.xy-uDm.xy)/uDm.zw;if(min(w.x,w.y)>0.&&max(w.x,w.y)<1.&&textureLod(tWet,w,0.).z>.35)discard;} // down lies flat in water
@@ -1183,7 +1186,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec3 N=normalize(vec3(-g,1.)),V=-rd;float nv=max(dot(N,V),.001),F=frD(nv,1.337);
   // refraction: down through the water to the skin and back to the finished picture there
   vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)+wj).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
-  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=max(a.y,p.y)<edgeL(p.x)+.015,la=p.y<edgeL(p.x)+.015&&textureLod(tD0,v,0.).a<.92;if(la)uv=mix(v,uv,.10);for(int i=1;i<=7&&!la&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it; a lash that rises out of the water stays where it is
+  vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=max(a.y,p.y)<edgeL(p.x)+.015,la=p.y<edgeL(p.x)+.015&&textureLod(tD0,v,0.).a<.40;if(la)uv=mix(v,uv,.10);for(int i=1;i<=7&&!la&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it; a lash that rises out of the water stays where it is
 vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureLod(tS,mix(uv,v,.012),0.).b); // water splits colours a little
   float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=cau(c2);
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
@@ -1884,7 +1887,7 @@ const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0
     // pores: sparse and tiny on the lids, larger toward brow, nose and cheek; every lash has its follicle
     for(let i=0;i<11000;i++){const x=(R()-.5)*4.4,y=(R()-.5)*4.4,L=lidNear(x,y);if(R()>mix(.62,.16,L)||y>upB(x)-.05&&y<upB(x)+.09||y<loB(x)+.05&&y>loB(x)-.08&&abs(x+.2)<1.3)continue;
       const z=mix(.0026+.0052*R()*R(),.0016+.0014*R(),L)*(1+.35*ss(-.9,-1.9,x)+.25*ss(.6,1.4,y));pit.push([x,y,z,0,z*mix(.55,.35,L),z*.10,0,R()*6.28]);pores.push([x,y,L]);}
-    for(const l of LL){const e=.050+l[2],s=l[1];pit.push([l[0],s>0?upB(l[0])+e:loB(l[0])-e,l[8]*2.6,0,0,l[8]*.42,2,R()*6.28]);}
+    for(const l of LL){const s=l[1],e=(s>0?.036:.046)+l[2];pit.push([l[0],s>0?upB(l[0])+e:loB(l[0])-e,l[8]*2.6,0,0,l[8]*.42,2,R()*6.28]);}
     for(let i=0;i<9;i++){const x=(R()-.5)*3.6,y=(R()-.5)*1.7;if(lidNear(x,y)<.5)pit.push([x,y,.008+.009*R(),0,.0,.0032,1,R()*6]);}
     const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pit.flat()),gl.STATIC_DRAW);const pv=vao([[0,4,pb,1,8,0],[1,4,pb,1,8,4]]);
     const pits=(f,q)=>{into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE);use(P.pit,{uQ:q});gl.bindVertexArray(pv.v);gl.drawArraysInstanced(gl.TRIANGLES,0,6,pit.length);gl.disable(gl.BLEND);};
