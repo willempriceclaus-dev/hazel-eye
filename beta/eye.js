@@ -435,7 +435,7 @@ float push(float th,float r,float b,float k){
     th+=(s0<0.?-1.:1.)*w*exp(-pow(d/(1.9*c.z+1e-4),2.));}
   return th;}
 `;
-const VS_IRIS=IRIS_COMMON+`uniform vec4 uQ,uRr;uniform float uC2;uniform vec4 uA,uB;uniform vec2 uC; // A: count,r0,r1,width  B: h0,h1,wander,colour bias  C: jitter r, kind
+const VS_IRIS=IRIS_COMMON+`uniform vec4 uQ,uRr;uniform float uC2;uniform vec4 uA,uB;uniform vec2 uC;uniform float uUm; // A: count,r0,r1,width  B: h0,h1,wander,colour bias  C: jitter r, kind
 out float s;out vec4 D;out float R;out float H;out float Wd;flat out float Id;
 void main(){
   int id=gl_InstanceID;float f=float(id);vec3 q=h13(f+uSeed*17.+uA.y*900.),q2=h13(f*1.7+uSeed*5.+311.);
@@ -453,7 +453,7 @@ void main(){
     th=push(th,r,6.2831853*(f+q.z)/uA.x,uB.x<.12?.25:uB.x<.18?.55:1.);th+=wv;
     float R=mix(.2,1.,r);p[k]=R*vec2(cos(th),sin(th));if(k==1)D.w=r;}
   vec2 tg=normalize(p[2]-p[0]+1e-9);
-  float w=uA.w*(.55+.9*q2.x)*(.35+.65*sin(PI*sat(t*.97+.015)))*(1.+.35*sin(t*17.+q.x*9.))*smoothstep(0.,.055,t)*smoothstep(1.,.93,t);
+  float w=uA.w*(.55+.9*q2.x)*(.35+.65*sin(PI*sat(t*.97+.015)))*(1.+.35*sin(t*17.+q.x*9.))*smoothstep(0.,.055,t)*smoothstep(1.,.93,t)*(1.+1.15*smoothstep(4.2,1.4,uUm)*smoothstep(.0085,.0050,uA.w)*(uC.y<.5?1.:0.)); /* seen closer, strands turn out to be soft cords that touch, not separate hairs */
   s=side*w;Wd=w;Id=f+uA.y*977.+uA.x;H=mix(uB.x,uB.y,q2.z)*(.82+.18*sin(t*6.+q.y*6.3));R=D.w;D.xyz=vec3(q.y,q2.y,uB.w);
   gl_Position=vec4((p[1]+vec2(-tg.y,tg.x)*w*side-uQ.xy)/uQ.zw,-H,1.);}`;
 const FS_IRIS=`in float s;in float Wd;float S_(){return clamp(s/max(Wd,1e-9),-1.,1.);}float s_;
@@ -461,17 +461,17 @@ const FS_IRIS=`in float s;in float Wd;float S_(){return clamp(s/max(Wd,1e-9),-1.
 in vec4 D;in float R,H;flat in float Id;uniform vec4 uQ,uRes2;uniform float uUm;
 /* inside a strand: collagen bundles about 5 um across, each a rope of finer fibrils, all winding slowly along it */
 float rid(float x,float y){return 1.-abs(2.*vn(vec2(x,y))-1.);}
-float rope(){float a=smoothstep(5.,2.,uUm);if(a<=0.)return .5;float y=s*Wd*5000.,l=R*4000.,g=y+2.6*sin(l/47.+Id)+1.3*sin(l/19.+Id*3.);
+float rope(){float a=smoothstep(1.0,.45,uUm);if(a<=0.)return .5;float y=s*Wd*5000.,l=R*4000.,g=y+2.6*sin(l/47.+Id)+1.3*sin(l/19.+Id*3.);
   float f=rid(g/5.4+Id*7.,l/130.+Id),b=smoothstep(1.4,.55,uUm),c=smoothstep(.35,.12,uUm);f=mix(.5,f,a);if(b>0.)f+=b*.24*(rid(g/1.35+Id*3.+.5*sin(l/23.),l/46.)-.5);if(c>0.)f+=c*.20*(rid(g/.31+Id,l/15.)-.5);return sat(f);}
 layout(location=0) out vec4 c;uniform vec3 uFib,uDeep,uCol,uPig;uniform vec4 uMix;uniform float uSeed;uniform vec2 uKind; // height pass?, opacity
 float gold(vec2 p,float r){float a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float n=fbm(q*2.6+r*1.7+uSeed)-.5,m=fbm(q*8.+r*5.+uSeed*2.)-.5;return smoothstep(uMix.x+uMix.y,uMix.x-uMix.y*.6,r+n*.62+m*.26);}
 void main(){s_=S_();float g=exp(-s*s*2.6);
-  float ro=rope(),rk=smoothstep(5.,2.,uUm);
+  float ro=rope(),rk=smoothstep(1.0,.45,uUm),sf=smoothstep(4.2,1.4,uUm);
   if(uKind.x>.5){c=vec4(H*(.45+.55*g)*smoothstep(1.,.6,abs(s))+(ro-.5)*.014*rk*smoothstep(1.,.7,abs(s))*(.3+.7*smoothstep(2.,.2,uUm)*.0+.7),0.,0.,1.);return;}
-  vec2 p=uQ.xy+(gl_FragCoord.xy/uRes2.xy*2.-1.)*uQ.zw;float col=sat(gold(p,R)+.30*(D.x-.5));
+  vec2 p=uQ.xy+(gl_FragCoord.xy/uRes2.xy*2.-1.)*uQ.zw;float col=sat(gold(p,R)+.30*(D.x-.5)*(1.-.6*sf));
   vec3 f=mix(uFib*vec3(1.04,1.,.93),uFib*vec3(.90,.96,1.02),D.x);f=mix(f,uCol*(.80+.4*D.y),col*(.72+.28*D.x));
-  f=mix(uDeep,f,sat((H-.10)*1.35+D.z));f*=(.78+.40*D.y)*mix(1.,.76+.48*ro,rk);
-  float al=uKind.y*g*(.55+.45*D.y);al=mix(al,min(al*1.35,1.),rk);c=vec4(sqrt(sat(f*uMix.w))*al,al);}`;
+  f=mix(uDeep,f,sat((H-.10)*1.35+D.z));f*=mix(.78+.40*D.y,.93+.13*D.y,sf)*mix(1.,.86+.28*ro,rk);
+  float al=uKind.y*g*(.55+.45*D.y);al=mix(al,min(al*.82,1.),sf);c=vec4(sqrt(sat(f*uMix.w))*al,al);}`;
 const FS_IRISBG=`in vec2 v;layout(location=0) out vec4 c;uniform vec3 uFib,uDeep,uCol;uniform vec4 uMix,uQ;uniform float uSeed;uniform vec2 uKind;
 void main(){vec2 p=uQ.xy+(v*2.-1.)*uQ.zw;float r=(length(p)-.2)/.8,a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float n=fbm(q*5.+r*3.+uSeed)*.6+.4*fbm(vec2(a*16.,r*3.));
   if(uKind.x>.5){c=vec4(.05+.12*n,0.,0.,1.);return;}
@@ -1222,7 +1222,7 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
     for(int i=0;i<8;i++){vec4 q=uDab[i];if(q.w==0.)continue;float e=length(p-q.xy)/q.z;if(e>2.6)continue;float a=q.w*exp(-e*e)/(3.1416*q.z*q.z);h.x=max(h.x+a,a<0.?h.x*.5:0.);} // drops that land, and what the lashes take up
     {float e=length((p-vec2(PL+.004,edgeL(PL)-.02))/vec2(.05,.05));h.x-=min(h.x,uEv.x*exp(-e*e)/(3.1416*.0025));} // the tear duct
     if(!skin_(id)){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.17;wk=max(wk,exp(-e*e));}h.x*=1.-uEv.w*(uWk.x>-8.?.55+2.2*wk:1.);} // blinking pumps the lake away through both ducts
-    if(skin_(id))h.x=max(h.x-uEv.y*(1.+9.*smoothstep(.014,.004,h.x)),0.);if(h.x>0.&&skin_(id))h.z=1.;float w=0.;for(int k=0;k<4;k++)w+=step(H(c+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0)).z,.02);
+    if(skin_(id)){float lz=edgeL(p.x)-p.y;lz=smoothstep(.055,.075,lz)*smoothstep(.21,.15,lz)*smoothstep(.024,.010,h.x);h.x=max(h.x-uEv.y*(1.+9.*smoothstep(.014,.004,h.x)+34.*lz),0.);} /* what is left between the roots is drawn away by the lashes, so no thin line stays behind */if(h.x>0.&&skin_(id))h.z=1.;float w=0.;for(int k=0;k<4;k++)w+=step(H(c+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0)).z,.02);
     if(h.x<=0.&&uEv.z>0.)h.z=max(h.z-uEv.z*(.35+1.3*vn(p*24.)+1.1*w),0.); // the film dries from its edges, unevenly
     if(p.y<uDm.y+.085)h.x*=1.-.04*smoothstep(.085,.05,p.y-uDm.y);if(p.x>XL-.055)h.x*=.91;if(c.y<3)h.x=0.;}
   o=h;}`;
@@ -1342,7 +1342,7 @@ void main(){if(B_.x<.01){vec4 s=texelFetch(tS,ivec2(gl_FragCoord.xy),0);if(s.a+u
   o=vec4(c*cov*B_.z,cov*B_.z);}`;
 
 // where the tip of every lash is right now, one pixel each
-const VS_TIP=VS_PASS+SHAFT+`layout(location=1) in vec4 a;layout(location=2) in vec4 b;layout(location=3) in vec4 c;layout(location=4) in vec4 wt;uniform float uN;flat out vec4 K;void main(){vec3 D,Q,R,X,Ns;K=vec4(shaft(a,b,c,wt,.97,D,Q,R,X,Ns),1.);gl_Position=vec4((float(gl_VertexID)+.5)/uN*2.-1.,0.,0.,1.);gl_PointSize=1.;}`;
+const VS_TIP=VS_PASS+SHAFT+`layout(location=1) in vec4 a;layout(location=2) in vec4 b;layout(location=3) in vec4 c;layout(location=4) in vec4 wt;uniform float uN;flat out vec4 K;void main(){vec3 D,Q,R,X,Ns;K=vec4(shaft(a,b,c,wt,.06+.182*float(gl_InstanceID),D,Q,R,X,Ns),1.);gl_Position=vec4((float(gl_VertexID)+.5)/uN*2.-1.,(float(gl_InstanceID)+.5)/3.-1.,0.,1.);gl_PointSize=1.;}`;
 const FS_TIP=`flat in vec4 K;out vec4 o;void main(){o=K;}`;
 
 /* when wet lids part, water clings to both: a thin sheet with a thicker rim, drawn in at the waist until it snaps; a thread of mucus holds out longer */
@@ -1891,7 +1891,7 @@ function tearLight(now){const T_=TR_;T_.all=0;if(!T_.C){const f=gl.RGBA16F;T_.C=
   tp(P.tsur,T_.Z0,{tH:top_(),tB:T_.B.c[0],tA:T_.B.c[0],tA2:T_.B.c[0],uK:0});tp(P.tsur,T_.Z,{tH:top_(),tB:T_.B.c[0],tA:T_.Z0.c[0],tA2:T_.Z0.c[1],uK:1});tp(P.tgrd,T_.G,{tH:top_(),tB:T_.B.c[0],tZ:T_.Z.c[0]});}
 // only the part of the picture with water in it is worked on: that part is copied aside and drawn back over the original
 function waterBox(){const s=TR_.see,c=CR;if(!s)return null;let x0=64,x1=-1,y0=32,y1=-1;for(let i=0;i<2048;i++)if(s[i*4]>0){const x=i&63,y=i>>6;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}if(x1<0)return null;
-  let b=[TR_.X0+(x0-3)/64*TR_.W,TR_.Y0+(y0-5)/32*TR_.H,TR_.X0+(x1+4)/64*TR_.W,TR_.Y0+(y1+5)/32*TR_.H];const add=(x,y)=>{b=[min(b[0],x-.35),min(b[1],y-.35),max(b[2],x+.35),max(b[3],y+.35)];};for(const d of c.drops)add(d.x,d.y);for(const k of c.cl)if(k.V>.05)add(k.x,edJ(k.x)-.2);if(c.fb&&c.fb.length)add(0,.3);
+  let b=[TR_.X0+(x0-3)/64*TR_.W,TR_.Y0+(y0-5)/32*TR_.H,TR_.X0+(x1+4)/64*TR_.W,TR_.Y0+(y1+5)/32*TR_.H];const add=(x,y)=>{b=[min(b[0],x-.35),min(b[1],y-.35),max(b[2],x+.35),max(b[3],y+.35)];};for(const d of c.drops)add(d.x,d.y);for(const k of c.cl)if(k.V>.004||k.rn&&k.rn.length)add(k.x,edJ(k.x)-.2);if(c.fb&&c.fb.length)add(0,.3);
   let u0=1e9,v0=1e9,u1=-1e9,v1=-1e9;for(const x of [b[0],b[2]])for(const y of [b[1],b[3]])for(const z of [.2,1.2]){const w=F[3]*x+F[7]*y+F[11]*z+F[15],u=(F[0]*x+F[4]*y+F[8]*z+F[12])/w,v=(F[1]*x+F[5]*y+F[9]*z+F[13])/w;u0=min(u0,u);u1=max(u1,u);v0=min(v0,v);v1=max(v1,v);}
   const X=clamp(floor((u0*.5+.5)*RT.w)-2,0,RT.w),Y=clamp(floor((v0*.5+.5)*RT.h)-2,0,RT.h),X1=clamp(Math.ceil((u1*.5+.5)*RT.w)+2,0,RT.w),Y1=clamp(Math.ceil((v1*.5+.5)*RT.h)+2,0,RT.h);return X1>X&&Y1>Y?[X,Y,X1-X,Y1-Y]:null;}
 function water(pass){const T_=TR_,b=waterBox();if(!b)return RT.m;if(!RT.wa)RT.wa=RT.extra();gl.bindFramebuffer(gl.READ_FRAMEBUFFER,RT.m.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,RT.wa.f);gl.blitFramebuffer(b[0],b[1],b[0]+b[2],b[1]+b[3],b[0],b[1],b[0]+b[2],b[1]+b[3],gl.COLOR_BUFFER_BIT,gl.NEAREST);
@@ -1931,8 +1931,13 @@ function cryBody(dt){const c=CR;
 function lashes_(dt){const c=CR,D=c.wd;if(!D)return;let ch=false;
   for(const k of c.cl){const y=k.up?0:loB(k.x)+0,wx=k.x,ed=k.up?S.edU?.(wx)??.3:edJ(wx),here=k.up?(S.blink>.7&&c.pool>3.4&&c.act>0?1:0):max(seeAt(wx,ed-.10,3),seeAt(wx,ed-.16,3));const wetT=k.up?here:ss(.0012,.010,here);
     if(wetT>k.w)k.w=kd(k.w,wetT,dt,k.up?.22:.35);else k.w=max(0,k.w-dt/28*(k.w>.02?1:3));
-    // wet lashes darken and lean together, but no drops hang from them: that water goes down the cheek
-    k.kick=(k.kick||0)*Math.exp(-dt*7);const dr=-.030*k.V*(k.V>.05?1:0)+.10*k.kick*sin(S.t*60);
+    // Water standing at the roots creeps onto the longest lash of the bunch, slides down it as a small bead and stops at the tip. Bead after bead the drop there grows, until it is too heavy
+    if(!k.up){const rn=k.rn||(k.rn=[]);if(here>.004&&c.act>0&&c.sh&&k.V<4){k.src=(k.src||0)+dt*min(.62,.12+here*9)*(.30+.95*fract_(k.x*91.7));if(k.src>=(k.v0||.14)&&!rn.some(r=>r.s<.34)){rn.push({s:0,V:k.src,a:0,q:random()});c.dabs.push([wx,ed-.085,.035,-k.src*UL]);k.src=0;k.v0=.10+.17*random();}}
+      for(let i=rn.length-1;i>=0;i--){const r=rn[i];r.a+=dt;r.s+=dt*(.20+1.45*r.s)*(.75+1.5*r.V)*ss(.12,.55,r.a);if(r.s>=1){k.V+=r.V;k.kick=max(k.kick||0,.22);rn.splice(i,1);}}
+      if(k.V>.01){k.hang=(k.hang||0)+dt;k.V=max(0,k.V-dt*.006);k.cap=1.35+1.25*fract_(k.x*37.1+(k.nd||0)*.37);if(k.V>k.cap&&k.hang>.6){const p=tipOf(k);c.drops.push({x:p[0],y:p[1]-.05,z:p[2],vx:0,vy:0,V:k.V*.86,t:0,s:random()});k.V*=.12;k.Vs=k.V;k.hang=0;k.kick=1;k.nd=(k.nd||0)+1;}}
+      if(k.V>.05&&c.tips)for(const m of c.cl){if(m===k||m.up||m.V>k.V||m.V<=.01)continue;const a=c.tips,i=k.ld*4,j=m.ld*4,r=(Math.cbrt(k.V*UL*.2387)+Math.cbrt(m.V*UL*.2387))*.92;if(abs(a[i]-a[j])<r&&hypot(a[i]-a[j],a[i+1]-a[j+1])<r){const v=min(m.V,dt*m.V*8+.004);k.V+=v;m.V-=v;}} // drops that touch run together
+      k.Vs=kd(k.Vs||0,k.V,dt,.11);}
+    k.kick=(k.kick||0)*Math.exp(-dt*7);const dr=-.034*(k.Vs||0)+.10*k.kick*sin(S.t*60);
     for(const i of k.g){const s=c.st[i],p=s.to*ss(.05,.8,k.w)*.92,o=i*4;s.pull=kd(s.pull,p,dt,.25);s.droop=kd(s.droop,k.up?0:dr,dt,.06);if(abs(D[o]-s.pull)+abs(D[o+1]-k.w)+abs(D[o+2]-s.droop)>.0008){D[o]=s.pull;D[o+1]=k.w;D[o+2]=s.droop;ch=true;}}}
   if(ch){gl.bindBuffer(gl.ARRAY_BUFFER,c.wb);gl.bufferSubData(gl.ARRAY_BUFFER,0,D);memo[1]=memo[2]=memo[3]=null;}}
 const fract_=x=>x-floor(x);
@@ -1941,9 +1946,11 @@ const edJ=x=>{const u=lidU(x),L=F[SLOT.lid+1]||.505,b=S.blink;return cantY(x)-mi
 const fzJ=(x,y)=>{const r=hypot(x,y);let b=.80*ss(-1.20,-2.9,x)-.55*ss(.85,2.9,x)+.22*ss(-.75,-1.8,y);const g=r<.86?sqrt(1.288-r*r):.7406-.4180*(1-exp(-(r-.86)*2.778));return g+b;};
 // where the tips of a bunch hang; the graphics card works it out, one frame behind
 function tipOf(k){const t=CR.tips;if(!t){const y=edJ(k.x)-.3;return [k.x,y,fzJ(k.x,y)+.2];}const i=k.ld*4;return [t[i],t[i+1],t[i+2]];}
-function tipSee(){const c=CR,n=c.LL.length;if(!c.tO){c.tO=fbo([tex(n,1,gl.RGBA32F,0,1)]);c.tV=vao([1,2,3].map(i=>[i,4,c.ib,0,12,(i-1)*4]).concat([[4,4,c.wb,0,4,0]]));c.tB=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.bufferData(gl.PIXEL_PACK_BUFFER,n*16,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.tT=new Float32Array(n*4);}
-  if(c.tF){if(gl.clientWaitSync(c.tF,0,0)===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(c.tF);c.tF=null;gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,c.tT);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.tips=c.tT;}
-  into(c.tO);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);use(P.ttip,{uN:n,uPass:0});gl.bindVertexArray(c.tV.v);gl.drawArrays(gl.POINTS,0,n);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.readPixels(0,0,n,1,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.tF=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);}
+// a point along the shaft of a lash: 0 at the root, 1 at the tip
+function along_(i,s){const c=CR,n=c.LL.length,f=clamp(s,0,1)*5,j=min(4,floor(f)),u=f-j,a=(j*n+i)*4,b=a+n*4,t=c.sh;return [0,1,2].map(q=>mix(t[a+q],t[b+q],u));}
+function tipSee(){const c=CR,n=c.LL.length;if(!c.tO){c.tO=fbo([tex(n,6,gl.RGBA32F,0,1)]);c.tV=vao([1,2,3].map(i=>[i,4,c.ib,0,12,(i-1)*4]).concat([[4,4,c.wb,0,4,0]]));c.tB=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.bufferData(gl.PIXEL_PACK_BUFFER,n*96,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.tT=new Float32Array(n*24);}
+  if(c.tF){if(gl.clientWaitSync(c.tF,0,0)===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(c.tF);c.tF=null;gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,c.tT);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.sh=c.tT;c.tips=c.tT.subarray(n*20);}
+  into(c.tO);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);use(P.ttip,{uN:n,uPass:0});gl.bindVertexArray(c.tV.v);gl.drawArraysInstanced(gl.POINTS,0,n,6);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,c.tB);gl.readPixels(0,0,n,6,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);c.tF=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);}
 function drops_(dt){const c=CR,g=817;for(let i=c.drops.length-1;i>=0;i--){const d=c.drops[i];d.t+=dt;d.vy-=g*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=(d.vz||0)*dt;if(d.vz&&d.z<fzJ(d.x,d.y)+.01&&d.y>TR_.Y0+.05){c.dabs.push([d.x,d.y,max(.012,.5*Math.cbrt(d.V*UL)),d.V*UL]);c.drops.splice(i,1);continue;}if(d.y<TR_.Y0-.5||abs(d.x)>3)c.drops.splice(i,1);}}
 // what a closing lid does to the water: it squeezes the pool along the lid and over the edge, a little everywhere, most at the inner corner, some into the lashes. All of it comes out of the pool
 function squeeze(vb,dt){const c=CR,T_=TR_,m=T_.mv||(T_.mv=[0,0,0,0]);
@@ -1953,7 +1960,7 @@ function squeeze(vb,dt){const c=CR,T_=TR_,m=T_.mv||(T_.mv=[0,0,0,0]);
   if(S.blink<.15)c.sq=0;
   const on=c.sq&&vb>.5?1:0;m[0]=on?(c.hard||0)*clamp(vb/13,0,1.3):m[0]*Math.exp(-dt/.035);if(m[0]<.02)m[0]=0;m[2]=on&&S.blink>.35?.9*clamp(vb/13,0,1.2):0;}
 // a blink on a full eye throws a little of it
-function spray(){const c=CR;for(const k of c.cl)if(k.V>.25&&random()<.25&&c.tips){const p=tipOf(k);c.drops.push({x:p[0],y:p[1]-.03,z:p[2],vx:(random()-.5)*1.5,vy:-1,V:k.V*.9,t:0,s:random()});k.V*=.1;k.hang=0;k.kick=1.3;k.nd=(k.nd||0)+1;}if(c.pool<4)return;const n=floor(min(6,(c.pool-3)*1.6)*random()*c.I*1.4);for(let i=0;i<n;i++){const x=-1.1+2*random(),y=edJ(x)-.02,V=.004+.16*random()**4,a=-1.9+1.6*random();c.drops.push({x,y,z:fzJ(x,y)+.06,vx:cos(a)*(6+22*random()),vy:-4+16*random(),vz:-2-7*random(),V,t:0,s:random(),m:1});c.lost=(c.lost||0)+V;}}
+function spray(){const c=CR;for(const k of c.cl)if(k.V>.7&&random()<.18&&c.tips){const p=tipOf(k);c.drops.push({x:p[0],y:p[1]-.03,z:p[2],vx:(random()-.5)*1.5,vy:-1,V:k.V*.9,t:0,s:random()});k.V*=.1;k.hang=0;k.kick=1.3;k.nd=(k.nd||0)+1;}if(c.pool<4)return;const n=floor(min(6,(c.pool-3)*1.6)*random()*c.I*1.4);for(let i=0;i<n;i++){const x=-1.1+2*random(),y=edJ(x)-.02,V=.004+.16*random()**4,a=-1.9+1.6*random();c.drops.push({x,y,z:fzJ(x,y)+.06,vx:cos(a)*(6+22*random()),vy:-4+16*random(),vz:-2-7*random(),V,t:0,s:random(),m:1});c.lost=(c.lost||0)+V;}}
 function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.h,gl.RGBA32F,0)]);into(T_.Z);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);T_.all=1;tearOn();tearBase();T_.all=0;}
   if(!T_.full){if(!S.awake||S.blink>.02)return; // the resting tear is poured once the lids are open
     tearBase();T_.all=1;for(let i=0;i<8;i++)tearStep(1/240,[[-.27,.42,.056*UL,0]],[0,0,0,0],6);T_.all=0;tearOn();tearLight(true);for(let i=0;i<40;i++)tearStep(1/240,[[-.27,.42,.009*UL,0]],[0,0,0,0],6);tearOn();tearLight(true);for(let i=0;i<24;i++){tearStep(1/240,[],[0,0,0,0],12);if(i%8===7)tearOn();}
@@ -1974,7 +1981,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
     tearStep(h,src,[.05*h*UL*(c.pool>.75?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>.75?min(3.6,(c.pool-.55)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],4,b,wk);if(full)T_.dry=0;T_.all=0;}
   if(LT.n||LT.was){if(LT.n)LT.put();LT.was=LT.n;tearOn();}
-  if(n||mv||LT.n||LT.w2){LT.w2=LT.n;tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(3.6,6.5,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=top_();T.skin.tOn=T_.On;}
+  if(n||mv||LT.n||LT.w2){LT.w2=LT.n;tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0||c.cl.some(k=>k.V>.004||k.rn&&k.rn.length))tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(3.6,6.5,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=top_();T.skin.tOn=T_.On;}
 // where the closed lids are wet, water joins them; how far it is stretched follows the gap
 function cling(){const c=CR;c.fb=[];if(c.pool<2.8||S.bl&&S.bl.amp<.9)return;const n=1+floor(random()*2.4);for(let i=0;i<n;i++){const x=-.78+1.5*(i+random())/n;c.fb.push({x,hw:.07+.13*random(),g:.20+.26*random(),s:0,b:0,r:random(),m:0});}if(c.I>.3&&random()<.75)c.fb.push({x:-.85+.9*random(),hw:.010,g:.42+.34*random(),s:0,b:0,r:random(),m:1});}
 function stretch(dt){const l=CR.fb;if(!l||!l.length)return;for(let i=l.length-1;i>=0;i--){const q=l[i],u=lidU(q.x),L=F[SLOT.lid]*fUpN(u)*(1-S.blink)+cantY(q.x)-(fLoN(u)-.150*bayJ(u))*.390*S.blink-edJ(q.x);q.s=max(q.s,L/q.g);if(S.blink<.6)q.s+=dt*(q.m?1.3:4);if(q.s>=1)q.b+=dt/(q.m?.11:.06);if(q.b>=1)l.splice(i,1);}}
@@ -1983,7 +1990,8 @@ function lidFilm(to){const l=CR.fb;if(!l||!l.length||S.blink>.985)return;const A
 const BD={n:0,b:null,v:null,a:new Float32Array(8*160)};
 function beads(to){const c=CR,A=BD.a;let n=0;const put=(x,y,z,V,len,neck,al,s)=>{if(n>=160)return;A.set([x,y,z,Math.cbrt(V*UL*3/(4*PI)),len,neck,al,s],n*8);n++;};
   const L=S.key,list=[];
-  for(const k of c.cl)if(k.V>.06){const p=tipOf(k),f=clamp(k.V/4,0,1),r=Math.cbrt(k.V*UL*.2387);list.push([p[0],p[1]-r*.55,p[2],k.V,1.22+.2*f,.60,1,fract_(k.x*7.3),r]);}
+  for(const k of c.cl){if((k.Vs||0)>.012){const p=tipOf(k),V=k.Vs,f=clamp(V/(k.cap||2),0,1),r=Math.cbrt(V*UL*.2387);list.push([p[0],p[1]-r*(.35+.35*f),p[2],V,1.08+.42*f*f,.25+.50*f,ss(.012,.05,V),fract_(k.x*7.3),r]);}
+    if(k.rn&&c.sh)for(const q of k.rn){const V=q.V*(.25+.75*ss(0,.45,q.a)),p=along_(k.ld,q.s),r=Math.cbrt(V*UL*.2387);list.push([p[0],p[1]-r*.25,p[2]+r*.35,V,1.30,.35,ss(0,.22,q.a),q.q,r]);}}
   for(const d of c.drops){const r=Math.cbrt(d.V*UL*.2387),st=min(4.5,1+max(0,abs(d.vy)-3)*.0026/r);list.push([d.x,d.y,d.z,d.V,st,0,1/Math.sqrt(st),d.s,r]);}
   for(const q of list){const h=q[2]-fzJ(q[0],q[1])-.01;if(h<0||q[8]<.012)continue;const t=h/max(L[2],.3),x=q[0]-L[0]*t,y=q[1]-L[1]*t,R=q[8]*(1.25+h*1.6);put(x,y,fzJ(x,y)+.01,4/3*PI*R*R*R/UL,0,0,q[6]*q[6]*min(1,q[8]*q[8]/(R*R)*2.2)*.8,0);}
   for(const q of list)put(...q.slice(0,8));
