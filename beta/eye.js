@@ -803,7 +803,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(dr>.01&&dot(Ng,normalize(L+V))>.64){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
     vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.42*exp(-dot(z2,z2))+.50*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
     zo*=(.30+1.15*smoothstep(.20,.66,m.a))*(1.-.6*sat(uEd[0].x));
-    zo=mix(zo,max(zo,.55)*1.35,wf);vec2 tl=(uZm.y<4.&&abs(U.x)<DU*.5-.20?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*mix(3.6,2.5,wf);vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
+    zo=mix(zo,max(zo,.55)*1.35,wf);vec2 tl=(uZm.y<18.&&abs(U.x)<DU*.5-.20?mix(textureGrad(tN,.5+U/DU,vec2(.0058/DU,0.),vec2(0.,.0026/DU)).xy,n.xy,mix(.20,1.,smoothstep(4.,18.,uZm.y))):n.xy)*mix(3.6,2.5,wf); /* the same mirrors at every distance: about 70 by 30 um */vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
     vec3 fw_=min(max(env(Rf,2.9)*(uKey.w/2.6)-1.6,0.)*1.7,15.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
     sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.3;}
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45)*mix(1.,.35,dr);
