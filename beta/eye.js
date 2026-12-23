@@ -702,7 +702,7 @@ float wF(float a){return max(abs(a)-1.,0.);}float wL(float a){return a<0.?1.:0.;
 void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-uW[0].xy)*uW[0].zw,q1=(U-uW[1].xy)*uW[1].zw;float f0=uWa.x*wIn(q0),f1=wF(uWb.x)*wIn(q1),l1=wL(uWb.x);
   n=vec4(0);m=vec4(0);rf=vec4(0.,0.,0.,-1.);
   if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;
-    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){vec2 u2=.5+vec2(-U.x*.85,U.y*.94+.03)/DU;ex=smoothstep(0.,.16,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(-1.,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
+    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){float ax=abs(U.x)-DU*.5+.20;vec2 u2=.5+vec2(sign(U.x)*(DU*.5-.20-ax*.8),mix(U.y,-1.42+.30*U.y,smoothstep(0.,.30,ax)))/DU;ex=smoothstep(0.,.30,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(-1.,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
 
   if(f0>0.&&f1<1.){n=mix(n,textureLod(tWN,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);m=mix(m,textureLod(tWA,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);rf=vec4(q0,1./uW[0].z,1.-l1);}
   if(f1>0.){n=mix(n,textureLod(tWN,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);m=mix(m,textureLod(tWA,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);if(f1>.5||f0<=0.)rf=vec4(q1,1./uW[1].z,l1);}}
@@ -790,7 +790,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 am=mix(vec3(.222,.216,.214),vec3(.226,.226,.230),Nd.y*.5+.5)+vec3(.028,.026,.024)*max(Nd.x,0.)+vec3(.092,.082,.077)*max(-Nm.y,0.)*(S==2?1.:.4); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
-  vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
+  vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.60,1.13,1.06));
   vec3 lay=cov>0.?mix(mix(vec3(dot(uEd[1].rgb,vec3(.3,.6,.1))),uEd[1].rgb,.76)*(.92+.22*(fbm(U*31.)-.5)),uEd[2].rgb,ink)*E*ao*cao*cov*mix(1.,pf,.85):vec3(0.);
   if(cov>0.){float q=ps*(1.-.45*pun);lay=max(lay-cov*a*E*ao*vec3(max(pow(q,.86)-pow(q,1.06),0.),0.,0.)*1.15,lay*.25);} /* red light reaches furthest under the skin and would tint every colour laid on top */
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
@@ -829,7 +829,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
     float gr=vn(vec2(q.x*.35,q.y*13.+c.y*40.))-.5,g2=f2>0.?vn(vec2(q.x*1.7,q.y*47.+c.y*90.))-.5:0.,pit=f2>0.?vn(q*vec2(9.,33.))-.5:0.;
     N=normalize(N+t*fine*(-.040+.055*(c.w)+.34*edge)+W*fine*(.030*(tone-.5)+.10*gr+f2*.07*g2)+f2*.035*pit*t);}
   fine*=1.-.55*Wt;edge*=1.-.6*Wt;float tip=smoothstep(.45,1.,U.x),nv0=max(dot(N0,V),0.);
-  vec3 a=mix(vec3(.027,.0160,.0100),vec3(.074,.0400,.0215),K.x*K.x)*(1.+.30*fine)*(1.+fine*(.22*(tone-.5)-.50*lip+.62*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);a=mix(a,uEd[5].rgb*(.55+.9*K.x)*(1.+.8*tip),uEd[5].w);a=mix(a,vec3(.0035,.0033,.0036),uEd[3].y*.92);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);tr=mix(tr,uEd[5].rgb*(1.+1.5*tip),uEd[5].w)*(1.-.94*uEd[3].y)*mix(vec3(1.),vec3(.46,.50,.56),fine*(1.-uEd[5].w));
+  vec3 a=mix(vec3(.022,.0128,.0080),vec3(.064,.0320,.0160),K.x*K.x)*(1.+.30*fine)*(1.+fine*(.22*(tone-.5)-.50*lip+.62*edge)+fine*.10*(vn(vec2(G.x*12000./23.,G.z*5.+K.y*9.))-.5)),tr=vec3(0.);a=mix(a,vec3(.105,.058,.031),.55*tip*tip);a=mix(a,uEd[5].rgb*(.55+.9*K.x)*(1.+.8*tip),uEd[5].w);a=mix(a,vec3(.0035,.0033,.0036),uEd[3].y*.92);tr=mix(vec3(.026,.0110,.0046),vec3(.120,.060,.028),tip);tr=mix(tr,uEd[5].rgb*(1.+1.5*tip),uEd[5].w)*(1.-.94*uEd[3].y)*mix(vec3(1.),vec3(.46,.50,.56),fine*(1.-uEd[5].w));
   vec3 L=uKey.xyz;float sh=mix(shadowKs(P+L*.016),1.,.45*(1.-smoothstep(3.,8.,uZm.y))),sc=shadowCh(P+normalize(uCur.xyz-P)*.016,N0*.2);vec3 k=uKeyC.rgb*uKey.w*sh,c=(a*.5+tr*.10)*vec3(.075,.075,.078)*2.;
   float tv=dot(t,V),cv=sqrt(max(1.-tv*tv,0.)),tl=dot(t,L),cL=sqrt(max(1.-tl*tl,0.));
   vec3 tb=normalize(t+(N-N0)*.9*fine);float bv=dot(tb,V),bc=sqrt(max(1.-bv*bv,0.)),bl=dot(tb,L),bs=sqrt(max(1.-bl*bl,0.));
@@ -854,7 +854,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   #else
   {float fd=clamp(uZm.x*15.,.00002,.016);if((G.x-mix(.034,.020,smoothstep(3.5,6.,uZm.y)))/fd+.12<ignT(gl_FragCoord.xy))discard;}
   #endif
-  c+=(a*1.6+tr*.5)*vec3(1.,.56,.46)*.55*exp(-max(G.x-.028,0.)/.045)*(uKey.w/2.6)*(1.-.8*uEd[3].y); /* pink light thrown back by the skin it stands in */
+  c+=(a*1.6+tr*.5)*vec3(1.,.56,.46)*.20*exp(-max(G.x-.028,0.)/.045)*(uKey.w/2.6)*(1.-.8*uEd[3].y); /* pink light thrown back by the skin it stands in */
   c*=mix(1.,mix(.30,1.,smoothstep(.0,.26,nv0)),fine);c=mix(min(c,vec3(.16)),c,max(1.-fine,smoothstep(.12,.42,nv0))); // no glitter along the outline
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_FUZZ=`uniform highp sampler2D tWet;uniform vec4 uDm;in vec3 P,N;in vec2 U;in vec3 W;flat in float K;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
@@ -1040,7 +1040,7 @@ void main(){
   vec3 R=reflect(rdW,nf);float fr=.024+.976*pow(1.-facing(nf,V),5.);
   // same lashes, seen from the cornea
   vec3 A0=E2W(vec3(0,0,1.10)),mq=pw+R*.42-A0;vec3 md=normalize(mq);vec4 mr=vec4(0);{vec2 mu2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(mu2.x),abs(mu2.y))<1.)mr=textureLod(tMir,.5+.5*mu2,mix(mix(.5,2.5,lim),3.4,tisM));}
-  float lodE=mix(mix(.9,2.9,lim),mix(1.7,1.1,carW),tisM)+dry*3.4;vec3 rf=env(R,lodE)*(uKey.w/2.6);
+  float lodE=mix(mix(.9,4.1,lim),mix(1.7,1.1,carW),tisM)+dry*3.4;vec3 rf=env(R,lodE)*(uKey.w/2.6);
   // the oily top layer of the tears is a fraction of a wavelength thick and tints the reflection
   float oil=fbm(p.xy*vec2(3.2,6.5)+vec2(uCam.w*.015,-uCam.w*.03))*2.1+fbm(p.xy*17.+4.)*.5;rf*=1.+(1.-lim)*.085*cos(6.2832*(oil*vec3(1.,1.18,1.42)+vec3(.0,.1,.2)));
   if(carW>0.)fr*=1.+1.7*carW; /* always under a film of tears */
@@ -1595,9 +1595,9 @@ function lashes(seed){
   row(-1,22,.225,.95,{len:u=>.19*(.5+.5*ss(.05,.6,u)),rad:.0024,a0:-.20,a1:1.15,lean:x=>(x+.42)*.7,wild:.55,band:.070,bare:.5});
   R=rng(seed+9);was=false;
   // upper: two or three rows. Each leaves the edge forward and down, over the opening, then sweeps up, so from the front most of its length points at you
-  row(1,136,.185,.99,{len:u=>.66*(.34+.70*ss(.06,.50,u)),rad:.0045,a0:-1.02,a1:.92,lean:x=>(x+.22)*.72,wild:.46,band:.036,bare:.22});
-  row(1,70,.195,.985,{len:u=>.52*(.36+.66*ss(.04,.50,u)),rad:.0038,a0:-.84,a1:1.0,lean:x=>(x+.22)*.68,wild:.55,band:.062,bare:.28});
-  row(1,40,.205,.975,{len:u=>.36*(.40+.60*ss(.02,.55,u)),rad:.0030,a0:-.6,a1:1.0,lean:x=>(x+.22)*.6,wild:.6,band:.098,bare:.36});
+  row(1,112,.185,.99,{len:u=>.66*(.34+.70*ss(.06,.50,u)),rad:.0045,a0:-1.02,a1:.92,lean:x=>(x+.22)*.72,wild:.46,band:.036,bare:.22});
+  row(1,54,.195,.985,{len:u=>.52*(.36+.66*ss(.04,.50,u)),rad:.0038,a0:-.84,a1:1.0,lean:x=>(x+.22)*.68,wild:.55,band:.062,bare:.28});
+  row(1,30,.205,.975,{len:u=>.36*(.40+.60*ss(.02,.55,u)),rad:.0030,a0:-.6,a1:1.0,lean:x=>(x+.22)*.6,wild:.6,band:.098,bare:.36});
   return L;
 }
 // ---------- vessels: branching random walks turned into ribbons ----------
