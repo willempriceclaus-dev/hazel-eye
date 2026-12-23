@@ -302,7 +302,7 @@ void main(){
   gl_Position=fract(c.y*7.77)>uEd[4].w?vec4(9.,9.,9.,1.):proj(P);}`;
 /* a lash that has come out and lies on the eye: it follows the curve of the eyeball, or of the lid once tears have carried it over the edge */
 const VS_LOOSE=VS_PASS+`layout(location=0) in vec2 g;flat out float Wt;out vec3 P,T;out vec3 W,Nt;out vec2 U;flat out vec3 K;out vec3 G;
-vec3 mid(float t){float s=(t-.5)*uLa.w,L2=uLa.w*uLa.w,k=uLb.x;vec2 q=uLa.xy+rot(uLa.z)*vec2(s,k*(s*s-L2/12.)+k*s*s*s*.9);float e=edgeL(q.x),o=smoothstep(e+.035,e-.035,q.y),z=mix(bayZ(q),lowerS(q).z,o);return vec3(q,z+.0045+.016*smoothstep(.65,1.,t)*(1.-o)*(1.-uLb.z)+.02*o*(1.-o));}
+vec3 mid(float t){float s=(t-.5)*uLa.w,L2=uLa.w*uLa.w,k=uLb.x;vec2 q=uLa.xy+rot(uLa.z)*vec2(s,k*(s*s-L2/12.)+k*s*s*s*.9);float e=edgeL(q.x),o=smoothstep(e+.050,e+.004,q.y),z=mix(bayZ(q),lowerS(q).z,o);return vec3(q,z+.0045+.016*smoothstep(.65,1.,t)*(1.-o)*(1.-uLb.z)+.02*o*(1.-o));}
 void main(){float t=g.x;vec3 C=mid(t),D=normalize(mid(t+.012)-mid(t-.012)),Q=normalize(vec3(C.xy,max(C.z,.2)));Q=normalize(Q-D*dot(Q,D));vec3 Z=cross(D,Q);float th=(g.y-2.)*6.2831853,r=.0036*uEd[4].z*(.5+.5*smoothstep(.0,.05,t))*pow(max(1.-t,0.),.6)+(uPass==0?max(.00016,.42*uZm.x):0.);
   Nt=cos(th)*Q+sin(th)*Z;P=C+Nt*r;T=D;W=Z;U=vec2(t,g.y);K=vec3(.35,1.7,1.);G=vec3(t*uLa.w+.12,r,th);Wt=.55;gl_Position=proj(P);}`;
 // the mouth of the follicle every lash comes out through: the skin rises a little toward the hair, rounds over in a soft lip and turns down into a narrow, dark canal.
@@ -695,7 +695,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // chromophores
   float rt=S==1||I.x>.16?0.:max(m.r-.34,0.),mel=m.r-rt*.95,hole=Cn>0.?0.:smoothstep(.34,.56,rt)*smoothstep(4.,9.,uZm.y);if(Cn>0.)rt=min(rt,.10);float bl=m.g*1.25+hot*.5*exp(-e/.12)*smoothstep(1.42,1.05,abs(U.x+.2)),ve=m.b;
   mel=mix(mel,.030+.05*(vn(U*vec2(9.,30.))-.5)+max(m.r-.25,0.),mar);bl=mix(bl,.36+.26*smoothstep(.55,.12,I.y)+.55*(fbm(U*vec2(13.,30.))-.5),mar);ve=mix(ve,.02,mar);
-  if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*(1.05*exp(-dot(rq,rq)/.18)+.40*exp(-dot(rq,rq)/.60))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
+  if(uRu2.y>0.){vec2 rq=(P.xy-uRu2.zw)*vec2(1.,1.15);bl+=uRu2.y*.74*(1.05*exp(-dot(rq,rq)/.18)+.40*exp(-dot(rq,rq)/.60))*(.62+.80*fbm(U*8.+3.));} // rubbed skin flushes in blotches
   float dkn=uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.))+max(uEd[0].x,0.)*.9*max(mel-.15,0.);mel=max(mel+min(dkn,0.),.012);dkn=max(dkn,0.);bl*=uEd[0].y*(1.-.30*min(dkn,1.));float age=uEd[0].z;
   if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*.24*smoothstep(.15,.05,length(q-ic-.25-.5*h22(ic+3.))+.05*(vn(U*47.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
   vec3 a=vec3(.875,.815,.775)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12)-dkn*vec3(1.02,1.50,1.86));
@@ -705,7 +705,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   ps*=1.-min(1.5*rt,.68)*mix(.42,1.,smoothstep(3.,8.,uZm.y));ps*=1.-.95*hole; // shade in the mouth of each follicle
   ps*=1.-mix(.45,.90,smoothstep(3.,8.,uZm.y))*Cn;
   float gap=edgeU(P.x)-edgeL(P.x); // how far apart the lids stand here
-  if(S!=1){float ox=abs(P.x+.2)-1.262,cx=smoothstep(-.022,.004,ox)*(P.x>0.?smoothstep(.30,.0,ox)*(.62+.38*smoothstep(.3,.7,vn(P.xy*vec2(23.,5.)))):.62*smoothstep(.14,.0,ox));if(cx>0.){float cy=P.y-cantY(P.x)+(P.x>0.?.10:.02)*max(ox,0.),w=.0050+.018*max(ox,0.),q=abs(cy)/w;ps*=1.-cx*(.50*exp(-q*q)+.26*exp(-abs(cy)/.030));}} // beyond each corner the lids lie against each other: a fine dark crease that opens out and fades
+  if(S!=1){float ox=abs(P.x+.2)-1.262,cx=smoothstep(-.022,.004,ox)*(P.x>0.?smoothstep(.30,.0,ox)*(.62+.38*smoothstep(.3,.7,vn(P.xy*vec2(23.,5.)))):.62*(1.-.55*uLid.z)*smoothstep(.14,.0,ox));if(cx>0.){float cy=P.y-cantY(P.x)+(P.x>0.?.10:.02)*max(ox,0.),w=.0050+.018*max(ox,0.),q=abs(cy)/w;ps*=1.-cx*(.50*exp(-q*q)+.26*exp(-abs(cy)/.030));}} // beyond each corner the lids lie against each other: a fine dark crease that opens out and fades
   a=mix(a,pow(a,vec3(1.05))*.965,wf*(1.-mar)*(1.-.62*wh)); // water fills the roughness, so less light is scattered straight back
   a=mix(a,vec3(.80,.72,.66),curl*.50); // a lifted flake has air beneath it and turns pale
   a=mix(a,a*vec3(1.08,1.12,1.10),pr*.8);a*=mix(vec3(1.),vec3(.42,.20,.17),pun);
