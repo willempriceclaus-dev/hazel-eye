@@ -176,9 +176,9 @@ vec2 vogel(int i,float n,float a){float r=sqrt((float(i)+fract(a*1.7))/n),t=floa
 // the last few frames are averaged, each with its own set of taps, so each can do with fewer
 #define K1 5
 #define KR 4
-#define KF 7
+#define KF 5
 #define C1 4
-#define CF 4
+#define CF 3
 #elif HQ
 #define K1 6
 #define KR 5
@@ -702,7 +702,7 @@ float wF(float a){return max(abs(a)-1.,0.);}float wL(float a){return a<0.?1.:0.;
 void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-uW[0].xy)*uW[0].zw,q1=(U-uW[1].xy)*uW[1].zw;float f0=uWa.x*wIn(q0),f1=wF(uWb.x)*wIn(q1),l1=wL(uWb.x);
   n=vec4(0);m=vec4(0);rf=vec4(0.,0.,0.,-1.);
   if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;
-    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){float ph=mod(ex+.45,.90),mr_=ph<.45?1.:-1.;vec2 u2=.5+vec2(sign(U.x)*(DU*.5-.20-abs(ph-.45)),U.y+.22*ex)/DU;ex=smoothstep(0.,.18,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(mr_,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
+    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){float ph=mod(ex+.32,.64),mr_=ph<.32?1.:-1.;vec2 u2=.5+vec2(sign(U.x)*(DU*.5-.20-abs(ph-.32)),U.y+.22*ex)/DU;ex=smoothstep(0.,.18,ex);n=mix(n,textureGrad(tN,u2,dx,dy)*vec4(mr_,1.,1.,1.),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
 
   if(f0>0.&&f1<1.){n=mix(n,textureLod(tWN,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);m=mix(m,textureLod(tWA,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);rf=vec4(q0,1./uW[0].z,1.-l1);}
   if(f1>0.){n=mix(n,textureLod(tWN,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);m=mix(m,textureLod(tWA,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);if(f1>.5||f0<=0.)rf=vec4(q1,1./uW[1].z,l1);}}
