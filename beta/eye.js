@@ -725,7 +725,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 Ng=normalize(N),T=normalize(mix(normalize(Tg-Ng*dot(Ng,Tg)),normalize(vec3(1.,0.,0.)-Ng*Ng.x),smoothstep(.80,1.,I.y))); /* the relief is drawn square to the face, not to the rows of the mesh, which run steeply at the ends of the fold */
   vec3 B=cross(Ng,T),V=normalize(uCam.xyz-P);
   float has=S==1?0.:smoothstep(.01,.08,thick(P.x))*(1.-smoothstep(.55,.97,uLid.z)),un=has>0.&&I.y<1.?.10*(vn(U*vec2(7.,2.)+float(S)*5.)-.5)+.05*(vn(U*vec2(31.,19.))-.5):0.,rm=has*smoothstep(.98,.70,I.y),mar=has*smoothstep(S==0?.66:.74,S==0?.24:.26,I.y+un),wet=has*smoothstep(.40,.16,I.y+un*.6); // rm: anywhere on the rim. mar: moist lining rather than skin. wet: under the tear film
-  vec2 sl=n.xy*mix(mix(1.-.46*smoothstep(.35,3.2,uZm.x*12000.)*(1.+.45*smoothstep(-1.1,-2.2,P.x)),.60,rm),.14,wet)*(1.+uEd[0].z*1.25+uFx.w*.35)*mix(mix(.66,.42,smoothstep(.75,1.7,P.x)),1.,smoothstep(1.6,4.5,uZm.y));float line=0.; /* from a normal distance living skin reads as smooth: the light inside it fills the relief, only the shine shows it */
+  vec2 sl=n.xy*mix(mix(1.-.46*smoothstep(.35,3.2,uZm.x*12000.)*(1.+.45*smoothstep(-1.1,-2.2,P.x)),.60,rm),.14,wet)*(1.+uEd[0].z*1.25+uFx.w*.35)*mix(mix(.66,.42,smoothstep(.75,1.7,P.x)),.80,smoothstep(1.6,4.5,uZm.y));float line=0.; /* from a normal distance living skin reads as smooth: the light inside it fills the relief, only the shine shows it */
   if(uEd[0].z>.05&&S!=1){vec2 q=vec2(P.x*.9,P.y*1.2-.35*P.x*P.x)*vec2(13.,47.)+1.3*vec2(vn(P.xy*7.),vn(P.xy*7.+9.));float h0=abs(2.*vn(q)-1.),k=uEd[0].z*smoothstep(.10,.16,I.x)*smoothstep(1.7,.9,abs(P.x+.1))*(S==2?smoothstep(.95,.25,I.x):1.);sl+=k*vec2(abs(2.*vn(q+vec2(.10,0.))-1.)-h0,(abs(2.*vn(q+vec2(0.,.10))-1.)-h0)*2.2)*2.2;line+=k*.40*smoothstep(.20,.0,h0);} // thin old skin creases like crepe
   {float am=max(uEd[0].z,uFx.w*.75);if(am>.01&&P.x>.80){vec2 c=P.xy-vec2(.86,cantY(1.06)-.01);float rr=length(c),an=atan(c.y,c.x)+.13*(vn(vec2(rr*4.,3.))-.5)*2.+.05*(vn(c*17.)-.5);for(int i=0;i<15;i++){float f=float(i),k=h11(f*1.7+5.),big=smoothstep(.30,.90,k),a0=-.92+.138*f+.15*(h11(f+3.)-.5),d=(an-a0-(h11(f+21.)-.5)*.55*(rr-.3))*rr+.0045*(vn(c*41.+f*3.)-.5),w=mix(.0065,.0190,big)*(.7+.6*vn(vec2(rr*11.,f))),l0=mix(.20,.25,h11(f+1.)),l1=mix(.50,1.05,big)*(.55+.45*am)+.16*h11(f+8.),m=smoothstep(l0,l0+.05,rr)*smoothstep(l1,l1-.22,rr)*smoothstep(.0,.35,am-.30*(1.-big)*h11(f+13.))*am*mix(.72,1.,big)*(.55+.45*smoothstep(.22,.55,vn(vec2(rr*8.+f*5.,f*2.))));float g=exp(-d*d/(w*w)),g2=exp(-d*d/(w*w*12.));sl-=vec2(-c.y,c.x)/rr*(d/w)*(g*1.9+g2*.22)*m;line+=(g*.30+g2*.24)*m*mix(.7,1.,big);}} // lines that fan out from the outer corner
    if(am>.01&&S==2){float e0=cantY(P.x)-bell(sat((P.x+1.9)/3.45),1.7,1.4)*.45-P.y;for(int i=0;i<4;i++){float f=float(i),y0=.105+.085*f+.020*(vn(vec2(P.x*2.3+f*7.,f))-.5)*2.+.02*P.x*(f-1.),d=e0-y0+.004*(vn(vec2(P.x*21.,f))-.5),w=.0060+.0035*f,m=am*smoothstep(-1.25,-.85,P.x+.10*f)*smoothstep(.95,.35,P.x-.06*f)*(.35+.65*vn(vec2(P.x*3.1+f*5.,9.)));float g=exp(-d*d/(w*w));sl.y+=(d/w)*g*m*.95;line+=g*m*.55;}}} // and under the lower lid
@@ -1595,7 +1595,7 @@ function lashes(seed){
   row(-1,22,.225,.95,{len:u=>.19*(.5+.5*ss(.05,.6,u)),rad:.0024,a0:-.20,a1:1.15,lean:x=>(x+.42)*.7,wild:.55,band:.070,bare:.5});
   R=rng(seed+9);was=false;
   // upper: two or three rows. Each leaves the edge forward and down, over the opening, then sweeps up, so from the front most of its length points at you
-  row(1,112,.185,.99,{len:u=>.66*(.34+.70*ss(.06,.50,u)),rad:.0045,a0:-1.02,a1:.92,lean:x=>(x+.22)*.72,wild:.46,band:.036,bare:.22});
+  row(1,112,.185,.99,{len:u=>.66*(.34+.70*ss(.06,.50,u)),rad:.0045,a0:-.90,a1:.90,lean:x=>(x+.22)*.72,wild:.46,band:.036,bare:.22});
   row(1,54,.195,.985,{len:u=>.52*(.36+.66*ss(.04,.50,u)),rad:.0038,a0:-.84,a1:1.0,lean:x=>(x+.22)*.68,wild:.55,band:.062,bare:.28});
   row(1,30,.205,.975,{len:u=>.36*(.40+.60*ss(.02,.55,u)),rad:.0030,a0:-.6,a1:1.0,lean:x=>(x+.22)*.6,wild:.6,band:.098,bare:.36});
   return L;
@@ -1630,7 +1630,7 @@ function scleraVessels(seed){
   for(let i=0;i<9;i++)trunk(deep,R()<.5?1:-1,2.6,1.5,.0095*(.5+R()),.62,70,{kink:.08,wave:.02,minw:.003,branch:.03,depth:2});
   for(let i=0;i<190;i++){const s=R()<.5?0:PI,t=s+(R()+R()-1)*1.0,r=.70+R()*.80;grow(R,cap,cos(t)*r,sin(t)*r,t+PI+(R()-.5)*2.2,.0011*(.6+R()),.45+.5*R()*ss(.7,1.2,r),{steps:32,ds:.0070,kink:.36,wave:.17,taper:.985,minw:.0005,branch:.07,depth:1,short:1,sp:sg(),dir:inward(.02),stop:(x,y)=>hypot(x,y)<.535});}
   // marginal arcades: hairpin loops that feed the edge of the cornea
-  for(let i=0;i<330;i++){const t=i/330*2*PI+R()*.012,r0=.560+.018*R(),r1=.497+.018*R(),w=.0022+.0035*R(),b=(R()-.5)*.03,p=[],m=11;for(let j=0;j<=2*m;j++){const u=j<=m?j/m:2-j/m,sd=(j-m)/m,r=r0+(r1-r0)*(1-(1-u)**1.6),a=t+b*u+(w*sd*(1-.0*u))/r+.0016*sin(j*1.7+i);p.push({x:cos(a)*r,y:sin(a)*r,w:.00036+.00012*R(),k:.75});}p.sp=1;cap.push(p);}
+  for(let i=0;i<330;i++){const t=i/330*2*PI+R()*.045,q_=.5+.5*sin(t*3.1+1.3)*sin(t*7.3+.4)+.35*sin(t*17.+2.),on=R()<.25+.6*q_,r0=.548+.045*R(),r1=.500+.030*R()*R(),w=.0022+.0035*R(),b=(R()-.5)*.03,p=[],m=11;for(let j=0;j<=2*m;j++){const u=j<=m?j/m:2-j/m,sd=(j-m)/m,r=r0+(r1-r0)*(1-(1-u)**1.6),a=t+b*u+(w*sd*(1-.0*u))/r+.0016*sin(j*1.7+i);p.push({x:cos(a)*r,y:sin(a)*r,w:.00030+.00014*R(),k:(.22+.40*ss(.1,.9,q_))*(j<3||j>19?.5:1)});}p.sp=1;if(on)cap.push(p);}
   // the capillary net between the visible vessels
   for(let i=0;i<1700;i++){const t=R()*2*PI,r=.55+.62*sqrt(R());grow(R,mic,cos(t)*r,sin(t)*r,R()*6.28,.00030+.00014*R(),.62+.3*R(),{steps:44,ds:.0034,kink:.42,wave:.16,taper:1,minw:.0002,branch:.05,depth:1,short:1,sp:sg(),dir:()=>0,stop:(x,y)=>hypot(x,y)<.545});}
   return [[deep,[0,1,0,0],1.1],[fine,[1,0,0,0],1.1],[cap,[0,0,1,0],1.1],[mic,[0,0,0,1],0]];
@@ -2461,7 +2461,7 @@ const atRet=(x,y)=>{const q=S.ray&&trace(x,y);return q?[S.fc[0]+S.fB*(q[0]-S.qc[
 function retina(dt,hh){if(!S.ray)return;const A=W/max(H,1),D=8,ty=hh/(D-.15),x0=S.ray.e[0],R=S.ray;
   const e=[(A<1?0:-.17)+S.pan[0]-R.f[0]*D,viewY()+S.pan[1]-R.f[1]*D,.78-R.f[2]*D];S.ray={...R,e,tx:ty*A,ty};
   const q=trace(0,0);if(!q){S.retA=S.ret=0;return;}const wasRet=S.ret;const z=S.z,dq=[q[0]-S.qc[0],q[1]-S.qc[1]],near=ss(8,16,z),ds=hypot(...q)/S.pupil,B=.62/S.pupil*Math.pow(max(z/10,1),-.28);
-  {const c=ss(mix(1.2,1.04,near),mix(.55,.94,near),ds);S.retA=Math.pow(ss(3.6,10,z),1.15)*mix(1,c,near);S.ret=ss(5,9.5,z)*c;}
+  {const c=ss(mix(1.2,1.04,near),mix(.55,.94,near),ds);S.retA=Math.pow(ss(5.6,11.5,z),1.15)*mix(1,c,near);S.ret=ss(6,10.5,z)*c;}
   const ab=[THEME.axis[0]+B*q[0],THEME.axis[1]+B*q[1]];
   if(z<=10||!S.f0||S.ret<.02){const k=z<=10?1-exp(-dt/.12):1;S.fc=z<=10&&wasRet>.02?[mix(S.fc[0]+B*dq[0],ab[0],k),mix(S.fc[1]+B*dq[1],ab[1],k)]:ab;}
   else{const p=trace(S.px,S.py)||q;S.fc=[S.f0[0]-B*(p[0]-q[0]),S.f0[1]-B*(p[1]-q[1])];if(S.dragP){S.fc[0]-=S.dragP[0]*hh*A*B/1.12;S.fc[1]-=S.dragP[1]*hh*B/1.12;}}
