@@ -1034,14 +1034,14 @@ bool skin_(float id){return id>.5&&id<1.5||id>4.5;}
 // how steep the water's edge can stand here before it creeps forward (slope at the rim of the drop); pores, creases and oil make it patchy
 float grip(vec2 p){return .98+.50*vn(p*vec2(21.,17.)+3.)+.30*(vn(p*61.+9.)-.5)+.22*(vn(p*140.)-.5);}
 float slopeA(vec2 p,float id,float film){float w=sat(film*2.);if(id<1.5&&id>.5||id>4.5){float g=grip(p),l=edgeL(p.x)-.056-p.y;if(id<1.5&&l<.045){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.055;wk=max(wk,exp(-e*e));}g*=1.+uWk.w*(1.-wk)*(.55+.75*vn(vec2(p.x*4.2+3.,uTm*.13)))*(1.-w);g*=mix(1.,.72,wk);g*=1.+1.6*smoothstep(-1.22,-1.38,p.x)*(1.-w);}return mix(4.2*g,id<1.5&&l<.045?1.15+uWk.w*.6:2.*g,w);}return id>3.5?2.2:id>2.5?.62:.34;}
-float slopeR(vec2 p,float id){return id<1.5&&id>.5||id>4.5?1.15*(.88+.24*vn(p*17.+5.)):.0;}
+float slopeR(vec2 p,float id){return id<1.5&&id>.5||id>4.5?1.15*(.88+.24*vn(p*17.+5.))*mix(.45,1.,smoothstep(.02,.09,edgeL(p.x)-.056-p.y)):.0;}
 `;
 // only the parts of the grid that hold water are worked on, in squares of 16 cells
 const TILE=`uniform sampler2D tOn;uniform float uAll;bool awake(int k){return uAll>.5||texelFetch(tOn,ivec2(k&63,k>>6),0).r>.5;}
 `;
 const VS_TQ=TILE+`out vec2 v;void main(){int k=gl_InstanceID;v=(vec2(k&63,k>>6)+vec2(gl_VertexID&1,gl_VertexID>>1))/vec2(64.,32.);gl_Position=awake(k)?vec4(v*2.-1.,0.,1.):vec4(9.,9.,0.,1.);}`;
-const FS_TON=`uniform highp sampler2D tA;uniform vec4 uDab[8],uDm;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float a=0.,f=0.;for(int y=-1;y<=4;y++)for(int x=-2;x<=2;x++){ivec2 n=c+ivec2(x,y);if(n.x<0||n.y<0||n.x>63||n.y>31)continue;vec4 q=texelFetch(tA,n,0);if(q.x>0.)a=1.;if(max(q.x,q.z)>0.)f=1.;}
-  vec2 p=uDm.xy+(vec2(c)+.5)/vec2(64.,32.)*uDm.zw;for(int i=0;i<8;i++)if(uDab[i].w!=0.&&max(abs(p.x-uDab[i].x),abs(p.y-uDab[i].y))<.18)a=1.;o=vec4(a,max(a,f),0.,0.);}`; // awake: water within two squares, or up to four squares above, because it runs down
+const FS_TON=`uniform highp sampler2D tA;uniform vec4 uDab[8],uDm;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);float a=0.,f=0.,w=0.;for(int y=-1;y<=3;y++)for(int x=-1;x<=1;x++){ivec2 n=c+ivec2(x,y);if(n.x<0||n.y<0||n.x>63||n.y>31)continue;vec4 q=texelFetch(tA,n,0);if(q.x>0.){a=1.;if(y<=2)w=1.;}if(y<=1&&q.z>0.)f=1.;}
+  vec2 p=uDm.xy+(vec2(c)+.5)/vec2(64.,32.)*uDm.zw;for(int i=0;i<8;i++)if(uDab[i].w!=0.&&max(abs(p.x-uDab[i].x),abs(p.y-uDab[i].y))<.18)a=w=1.;o=vec4(a,max(w,f),w,0.);}`; // r awake: water next to it, or up to three squares above, because it runs down. g wet skin, b water to be drawn
 const REFZ=`float refz(vec2 p){float r=dot(p,p),z=sqrt(1.-min(r,.75))-max(r-.75,0.);vec3 c=mat3(uEye)*vec3(0.,0.,.445);float q=.4225-dot(p-c.xy,p-c.xy);if(q>0.)z=smx(z,c.z+sqrt(q),.012);return z;}
 `;
 const FS_TBS=`in vec3 P;in vec2 U;in vec2 I;flat in int S;out vec4 o;void main(){o=vec4(P.z,U,S==2?(I.y>.93?1.:2.):S==0&&I.y<.93?4.:5.);}`;
@@ -1140,15 +1140,17 @@ vec4 bi(highp sampler2D t,vec2 u){vec2 s=vec2(textureSize(t,0)),p=u*s-.5,f=fract
   return (textureLod(t,h0,0.)*g0.x+textureLod(t,vec2(h1.x,h0.y),0.)*g1.x)*g0.y+(textureLod(t,vec2(h0.x,h1.y),0.)*g0.x+textureLod(t,h1,0.)*g1.x)*g1.y;}
 vec2 dom(vec2 p){return (p-uDm.xy)/uDm.zw;}
 vec2 scr(vec3 p){vec4 q=uVP*vec4(p,1.);return q.xy/q.w*.5+.5;}
+// light gathered shows warm and bright; where it is taken away the skin only goes a shade darker, never brown
+vec3 cau(float c){return c<1.?mix(vec3(1.),vec3(max(c,.30)),vec3(.36,.40,.42)):mix(vec3(1.),vec3(c),vec3(.34,.44,.47)*uEn.x);}
 float frD(float c,float n){float g=sqrt(max(n*n-1.+c*c,0.)),a=(g-c)/(g+c),b=(c*(g+c)-1.)/(c*(g-c)+1.);return .5*a*a*(1.+b*b);}
 `;
 const FS_WATER=WATER+`in vec2 v;out vec4 o;
 void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCamR.xyz*uCamR.w*q.x+uCamU.xyz*uCamU.w*q.y),ro=uCam.xyz;float zb=s.a+uCamF.w;o=s;
-  vec3 p=ro+rd*((zb-ro.z)/rd.z);vec2 u=dom(p.xy);if(min(u.x,u.y)<.002||max(u.x,u.y)>.998)return;if(textureLod(tOn,u,0.).r<.5)return;
+  vec3 p=ro+rd*((zb-ro.z)/rd.z);vec2 u=dom(p.xy);if(min(u.x,u.y)<.002||max(u.x,u.y)>.998)return;if(textureLod(tOn,u,0.).b<.5)return;
   float ca=textureLod(tCa,u+wob(p.xy)/uDm.zw*step(textureLod(tZ,u,0.).z,.5),0.).r;float near=textureLod(tH,u,0.).x;
   float d=uDm.z/float(textureSize(tH,0).x);
   // light gathered or taken away by water close by falls on dry skin too
-  vec3 key=vec3(.34,.44,.47);vec3 base=s.rgb*mix(vec3(1.),vec3(ca),key*uEn.x);
+  vec3 base=s.rgb*cau(ca);
   vec4 Z=bi(tZ,u);vec2 wj=wob(p.xy)/uDm.zw*(1.-smoothstep(.0,.5,Z.z))*smoothstep(.25,.0,max(Z.y-.3,0.));u+=wj;Z=bi(tZ,u);near=max(near,Z.w);if(near<=1e-6&&Z.z<.01){o=vec4(base,s.a);return;}
   if(zb>max(textureLod(tB,u,0.).x+near,refz(p.xy)+Z.x*Z.z)+.014){o=s;return;} // a lash in front of the water
   // walk along the ray to the surface itself
@@ -1170,7 +1172,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)+wj).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
   vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;bool sk=wt<.5&&p.y<edgeL(p.x)-.03;for(int i=1;i<=7&&(textureLod(tS,uv,0.).a>zl||sk&&textureLod(tD0,uv,0.).a<.92);i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it
 vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureLod(tS,mix(uv,v,.012),0.).b); // water splits colours a little
-  float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=mix(vec3(1.),vec3(c2),key*uEn.x);
+  float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=cau(c2);
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
   // what it mirrors: the window with its bars, the lids and lashes around it, the lamp
   vec3 R=reflect(rd,N);vec3 A0=mat3(uEye)*vec3(0,0,1.10),mq=p+R*.42-A0,md=normalize(mq);vec4 mr=vec4(0);{vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(m2.x),abs(m2.y))<1.)mr=textureLod(tMir,.5+.5*m2,1.2);}
