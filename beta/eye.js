@@ -653,6 +653,7 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
   float am=(.45+1.1*vn(p*2.7+8.))*(1.-.38*smoothstep(-1.35,-1.9,p.x)),cut=max(max(n1.x*mix(.138,.092,L)*am,n2.x*mix(.062,.052,L)*(.6+.8*vn(p*13.))),f*mix(.54,.62,L)*(1.-.62*cl));
   h=-cut*(1.-.30*cl)-(mix(.072,.036,L)*(1.-.42*smoothstep(-1.35,-1.9,p.x))*(.25+1.5*smoothstep(.2,.8,vn(p*4.3+2.)))*n1.y+mix(.023,.018,L)*n2.y)*(1.-.35*cl); // plateaus are gently domed
   h=h*dry-c;h+=(.060*(fbm(p*vec2(61.,83.))-.5)+.030*(vn(p*240.)-.5))*dry+.60*(fbm(p*7.)-.5)+.20*(vn(p*17.+4.)-.5)*(1.-.5*L);
+  {vec2 q=z*vec2(33.,74.)+.7*(vec2(vn(p*19.+3.),vn(p*19.+47.))-.5);h+=dry*mix(1.,.70,L)*(.24*(vn(q)-.5)+.115*(vn(q*2.17+5.)-.5))*(.55+.9*vn(p*5.1+21.));} /* the ground between the furrows is itself uneven: soft swellings, wider along the lines of the skin than across them */
   float vis=smoothstep(7.,2.6,um);vec4 k=vec4(0);float ba=0.;
   if(um<16.&&dry>.01){vec2 n3=net(z*s2*2.45+3.,29.,.17,.25);h-=(n3.x*.020+n3.y*.006)*dry*smoothstep(16.,6.,um);}
   if(vis>0.&&dry>.01){vec2 q=uCl.zw+d*CF+.42*vec2(vn(p*110.)-.5,vn(p*110.+9.)-.5);k=corneo(q);k.w*=.30*dry;float w=k.x;
@@ -716,11 +717,6 @@ vec4 soft9(vec2 u){vec2 s=vec2(textureSize(tWet,0)),p=u*s-.5,b=floor(p+.5),f=p-b
 float twig(vec2 p,float w){float e=.02;vec2 q=p+.55*vec2(vn(p*2.3+5.),vn(p*2.3+41.));float a=vn(q),l=length(vec2(vn(q+vec2(e,0.))-a,vn(q+vec2(0.,e))-a))/e;return smoothstep(w,w*.25,abs(a-.5)/max(l,.35));} // thin lines of even width
 uniform sampler2D tMir,tOn;uniform vec4 uDm;in vec3 P,N,Tg;in vec2 U;in vec2 I;in float Cn;flat in int S;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
 #define I max(I,0.)
-/* the outermost layer of skin is a mosaic of small flat plates, 0.1 to 0.2 mm across, between fine furrows. Each is tipped its own way: those that happen to
-   face the window throw it back almost whole, their neighbours throw back nothing. xy: tilt, z: a number of its own, w: distance from its edge */
-vec4 plates(vec2 u){vec2 p=u*vec2(76.,88.);p+=.9*(vec2(vn(u*23.+3.),vn(u*23.+47.))-.5)+.42*(vec2(vn(u*61.+5.),vn(u*61.+29.))-.5);vec2 i=floor(p),f=p-i,id=i;float A=9.,B=9.;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),d=g+.06+.88*h22(i+g)-f;float l=dot(d,d);if(l<A){B=A;A=l;id=i+g;}else if(l<B)B=l;}
-  vec2 t=h22(id+71.)*2.-1.;return vec4(t,h21(id+9.),sqrt(B)-sqrt(A));}
 void main(){ // I: at the rim of a sliver of a triangle the card reads this from outside the triangle, and below zero the falloffs further down would run away
   vec4 n,m,rf;vec2 dx=dFdx(U)/DU,dy=dFdy(U)/DU;maps(U,dx,dy,n,m,rf);
   // a closing lid shows skin that was tucked away: near the fold, carry on with the map of the skin above it, so no seam appears
@@ -749,6 +745,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float dkn=uEd[0].x*(1.-.62*mar)*(.86+.28*fbm(U*3.1+7.))+max(uEd[0].x,0.)*.9*max(mel-.15,0.);mel=max(mel+min(dkn,0.),.012);dkn=max(dkn,0.);bl*=uEd[0].y*(1.-.30*min(dkn,1.));float age=uEd[0].z;
   if(age>0.){for(int i=0;i<3;i++){float s=1.9+float(i)*1.6;vec2 q=U*s+float(i)*9.7+.22*vec2(vn(U*8.),vn(U*8.+5.)),ic=floor(q);mel+=age*step(.55,h21(ic+41.))*(.10+.12*h21(ic+47.))*smoothstep(.17,.02,length((q-ic-.25-.5*h22(ic+3.))*vec2(1.,.75+.6*h21(ic+9.)))+.07*(vn(U*47.)-.5)+.10*(fbm(U*17.)-.5))*(1.-mar);}ve+=age*.10*(1.-mar)*smoothstep(.5,.75,fbm(U*5.+2.));}
   vec3 a=vec3(.915,.806,.742)*exp(-mel*vec3(.62,1.35,2.25)-bl*vec3(.12,1.02,.84)-ve*vec3(.62,.38,.12)-dkn*vec3(1.02,1.50,1.86));
+  a*=mix(vec3(.90,.79,.765),vec3(1.),max(mar,min(dkn,1.)));
   if(S==2){float z=smoothstep(.05,.11,I.x)*smoothstep(.47,.27,I.x)*smoothstep(-1.5,-1.,P.x)*smoothstep(1.4,.9,P.x);a*=mix(vec3(1.),vec3(.95,1.05,1.115),z);} /* thin skin over dark muscle: cooler, not more orange */
   float cpv=0.,mjv=0.;if(mar>0.){float cp=twig(vec2(U.x*21.,I.y*1.9+3.),.030)*smoothstep(.25,.7,vn(vec2(U.x*8.,4.)))+.6*twig(vec2(U.x*47.+9.,I.y*3.1+8.),.055)*smoothstep(.35,.7,vn(vec2(U.x*13.,9.))),mj=exp(-pow((I.y-.27-.06*(vn(vec2(U.x*14.,1.))-.5))/.055,2.));cpv=cp;mjv=mj;a*=mix(vec3(1.),S==0?vec3(.955,.940,.955):vec3(.985,.950,.835),mar);} // living rim: fine vessels across it, a pinker line where skin turns into mucosa
   // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
@@ -804,9 +801,9 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
     vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.75*exp(-dot(z2,z2))+.80*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
     zo*=(.25+1.15*smoothstep(.34,.66,fbm(U*4.3+11.)))*(1.-.6*sat(uEd[0].x));
-    vec4 pl=plates(U);vec2 tl=pl.xy*.36+sl*1.3;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.05,.20,pl.w)*smoothstep(-.1,.5,cav)*(.45+.85*pl.z);
-    vec3 fw_=max(env(Rf,2.4)*(uKey.w/2.6)-.9,0.)*win*pool+K*sh*C*0.;vec3 cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
-    sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.5;}
+    vec2 tl=n.xy*2.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
+    vec3 fw_=min(max(env(Rf,2.8)*(uKey.w/2.6)-.8,0.),8.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
+    sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.3;}
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45)*mix(1.,.35,dr);
   if(uEd[3].z>0.&&shad>.01){vec2 gq=U*(uZm.y>2.5?1500.:700.),gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*30.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
   if(uRu2.x>0.){vec2 rq=(P.xy-uRub.xy-uRub.zw)*vec2(1.,1.2);sp*=1.-.88*sat(uRu2.x)*exp(-dot(rq,rq)/.085);} /* a pressed dish of skin would throw the whole window back as one white spot; the finger is in the way of that light */
