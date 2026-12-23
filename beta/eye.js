@@ -503,22 +503,22 @@ void main(){vec2 p=uQ.xy+(v*2.-1.)*uQ.zw;float r=(length(p)-.2)/.8,a=atan(p.y,p.
   vec3 d=mix(uDeep*.45,uDeep*1.1,n);d=mix(d,uCol*.30,smoothstep(uMix.x+.2,uMix.x-.1,r+(fbm(q*2.6+uSeed)-.5)*.6)*.75);c=vec4(sqrt(sat(d*uMix.w)),1.);}`;
 const FS_IRISN=`uniform float uSeed,uUm;
 // the front layer is a web: strands that part, meet again and run on. Here and there, most of all round the collarette, a mesh of it stands open and shows the dark floor. x: strand, y: open
-vec2 web(float a,float r){float w=0.,op=0.;a+=.034*sin(r*29.+3.*vn(vec2(a*5.,2.))+uSeed)+.070*(vn(vec2(a*9.,r*8.+uSeed))-.5)+.009*(vn(vec2(a*27.,r*21.))-.5);float th_=a;r+=.022*(vn(vec2(a*7.+3.,uSeed))-.5)+.016*(vn(vec2(a*61.,r*34.))-.5);a+=.012*(vn(vec2(a*83.+5.,r*47.))-.5);for(int k=0;k<2;k++){float N=k==0?56.:98.,M=k==0?3.7:6.4;vec2 q=vec2(a/6.2831853*N,r*M+float(k)*3.7),i=floor(q),f=q-i,id=i;float A=9.,B=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;c.x=mod(c.x,N);vec2 d=g+.10+.80*h22(c+uSeed*3.+float(k)*50.)-f;float l=dot(d,d);if(l<A){B=A;A=l;id=c;}else if(l<B)B=l;}
+vec2 web(float a,float r){float w=0.,op=0.;a+=.034*sin(r*29.+3.*vn(vec2(a*5.,2.))+uSeed)+.070*(vn(vec2(a*9.,r*8.+uSeed))-.5)+.009*(vn(vec2(a*27.,r*21.))-.5);float th_=a;r+=.022*(vn(vec2(a*7.+3.,uSeed))-.5)+.016*(vn(vec2(a*61.,r*34.))-.5);a+=.012*(vn(vec2(a*83.+5.,r*47.))-.5);for(int k=0;k<2;k++){float N=k==0?40.:74.,M=k==0?5.6:10.;vec2 q=vec2(a/6.2831853*N,r*M+float(k)*3.7),i=floor(q),f=q-i,id=i;float A=9.,B=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;c.x=mod(c.x,N);vec2 d=g+.10+.80*h22(c+uSeed*3.+float(k)*50.)-f;float l=dot(d,d);if(l<A){B=A;A=l;id=c;}else if(l<B)B=l;}
   float e=sqrt(B)-sqrt(A);w=max(w,smoothstep(.20,.02,e)*(k==0?1.:.55));float th=(k==0?.95:.985)-.40*exp(-pow((r-.40)/.090,2.))-.12*exp(-pow((r-.64)/.11,2.)),h=h21(id+9.+uSeed);if(h>th)op=max(op,smoothstep(.05,mix(.20,.52,smoothstep(.8,5.,uUm)),e)*(.50+.50*smoothstep(th,1.,h)));}
   {float v1=vn(vec2(th_*96.,r*7.)),v2=vn(vec2(th_*41.+9.,r*5.));op*=1.-.55*smoothstep(.52,.78,v1)-.30*smoothstep(.62,.80,v2);} /* single strands still bridge the gaps */
   float m=smoothstep(.17,.32,r)*smoothstep(.97,.82,r);return vec2(w,op)*m;}
 in vec2 v;layout(location=0) out vec4 o;layout(location=1) out vec4 c2;uniform sampler2D tH,tC;uniform vec3 uPig,uFib,uCol,uDeep;uniform vec4 uMix,uQ;uniform vec4 uSpot[8];
 float gold(vec2 p,float r){float a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float n=fbm(q*2.6+r*1.7+uSeed)-.5,m=fbm(q*8.+r*5.+uSeed*2.)-.5;return smoothstep(uMix.x+uMix.y,uMix.x-uMix.y*.6,r+n*.62+m*.26);}
 vec2 at(vec2 u){return uQ.xy+(u*2.-1.)*uQ.zw;}
-/* from close by an opening has a clean edge, and through it the next layer down is in view: straighter, finer strands running to the pupil, in the shade. x: strand, y: how far inside, z: its rim */
+/* from close by, an opening is where only the strands that stand highest still run across, and between them the next layer down is in view: finer strands in the shade. x: those, y: how much of the floor shows here */
 float ridg(float x,float y){return 1.-abs(2.*vn(vec2(x,y))-1.);}
-vec3 below(float a,float r,float op){float cl=smoothstep(6.5,2.4,uUm);if(cl<=0.||op<=.01)return vec3(0.);
+vec3 below(float a,float r,float op,float h0){float cl=smoothstep(6.5,2.4,uUm);if(cl<=0.||op<=.01)return vec3(0.);
   float w=.9*vn(vec2(a*13.,r*5.+uSeed)),f=.52*ridg(a*118.+w*2.6,r*3.1+uSeed)+.30*ridg(a*263.+w*4.+7.,r*6.7)+.18*ridg(a*610.+w*7.,r*13.);
-  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);return vec3(f,smoothstep(.20,.36,op+n),smoothstep(.05,.18,op+n)*smoothstep(.32,.20,op+n))*vec3(1.,cl,cl);}
+  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);float T=mix(.10,.60,smoothstep(.02,.55,op))+n;return vec3(f,cl*(1.-smoothstep(T-.07,T+.07,h0)),cl);}
 float R_(vec2 p){return (length(p)-.2)/.8;}
 // position on the resting iris in micrometres, so cells come out round
 vec2 rest(vec2 p){float r=max(R_(p),0.);return p/max(length(p),1e-4)*(.17+.335*pow(r,.904))*12000.;}
-float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;vec3 lo=below(a,r,k.y);h-=.43*k.y*min(h,1.)*(1.-lo.y);h=mix(h,.10+.24*lo.x,lo.y)+.060*lo.z;}
+float H(vec2 u,float base){vec2 p=at(u);float r=R_(p),a=atan(p.y,p.x);vec2 q=vec2(cos(a),sin(a));float h=base;{vec2 k=web(a,r);float nz=mix(.30,1.,smoothstep(1.2,3.5,uUm));h+=(.15*k.x-.05)*nz;vec3 lo=below(a,r,k.y,base);h-=.43*k.y*min(h,1.)*(1.-lo.z);h=mix(h,min(h,.06+.20*lo.x),lo.y);}
   // contraction furrows
   float f=0.;for(int i=0;i<5;i++){float fi=float(i);float rr=.47+.098*fi+.030*sin(a*(1.+mod(fi,3.))+fi*2.+uSeed)+.018*sin(a*5.+fi*4.);
     f+=exp(-pow((r-rr)/.024,2.))*smoothstep(.50,.82,vn(q*2.2+fi*7.+uSeed));}
@@ -542,7 +542,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   vec3 c=textureLod(tC,v,0.).rgb;c*=c;
   float ru=smoothstep(.034,.0,r);c=mix(c,vec3(.030,.014,.007),ru*.95);
   for(int i=0;i<8;i++){vec4 s=uSpot[i];float d=length((p-s.xy)*(1.+.5*vn(p*30.)))/max(s.z,1e-4);c=mix(c,uPig*(.6+.8*vn(p*60.)),s.w*smoothstep(1.,.45,d));}
-  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));vec3 lo=below(a,r,k.y);c*=1.-.44*k.y*(1.-lo.y);c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70*(1.-lo.y));c*=1.+.16*lo.z;float gd=gold(p,r);vec3 dk=mix(uFib,uCol,gd*.8);dk*=mix(vec3(.20,.17,.14),vec3(.74,.70,.64),smoothstep(.25,.85,lo.x));dk*=mix(.62,1.,smoothstep(.30,.62,k.y));c=mix(c,dk,lo.y*.90);}
+  c*=(.72+.56*fbm(q*3.4+r*2.6+uSeed))*mix(.42,1.,smoothstep(.12,.50,h));{vec2 k=web(a,r);float w=k.x*mix(.30,1.,smoothstep(1.2,3.5,uUm));vec3 lo=below(a,r,k.y,h0);c*=1.-.44*k.y*(1.-lo.z);c=mix(c,c*1.22+mix(uFib,uCol,gold(p,r)*.8)*.20,w*.70*(1.-lo.y));float gd=gold(p,r);vec3 dk=mix(uFib,uCol,gd*.8)*mix(vec3(.17,.145,.12),vec3(.56,.52,.47),smoothstep(.25,.85,lo.x));c=mix(c,dk,lo.y*.88);}
   c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.06,1.03,.94),.22*smoothstep(.35,.7,fbm(q*2.+r*4.+uSeed+9.))); // milky stroma
   // cells, once they are large enough to see
   float vis=smoothstep(4.5,1.6,uUm);vec2 dg=vec2(0);if(vis>0.){float sunk=.30+.70*smoothstep(-.012,.030,textureLod(tH,v,min(log2(.0022/tx),6.)).r-h0);vec2 m=rest(p);float go=gold(p,r),de=.16+.56*go,on=vis*smoothstep(.02,.06,r)*smoothstep(1.02,.94,r);
@@ -830,7 +830,12 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   c+=ev*vec3(1.,.90,.80)*mix(.06,.22,fine)*mix(1.,smoothstep(.02,.30,nv0),fine)*fr*(uKey.w/2.6)*mix(.18,1.,sh)*mix(1.,.55,tip)*(1.-.30*edge*fine);c*=mix(1.,.72,Wt);c+=Wt*(k*mix(.025,.08,fine)*pow(sat(dot(N0,normalize(L+V))),mix(8.,90.,fine))+.06*min(env(R,2.5)*(uKey.w/2.6),vec3(3.))*(.02+.45*pow(sat(1.-nv0),5.))*mix(.18,1.,sh));c+=uCurC.rgb*at*sc*spec(N,V,cl,calmR(N,.30),.046)*.7;
   // where it leaves the skin it stands in its own shade and a little oil
   float up=smoothstep(.034,.085,G.x);{float mz=smoothstep(3.,9.,uZm.y);c*=mix(mix(.62,.74,mz),1.,smoothstep(mix(.034,.031,mz),mix(.078,.039,mz),G.x))*mix(mix(.70,1.,up),1.,mz);}// it sinks into the skin over a few pixels instead of ending in a cap
+  #if TA
+  /* the averaged frames turn this dither into real see-through: the last stretch of the shaft lies under clear skin and shows less and less */
+  {float zz=smoothstep(3.5,9.,uZm.y),fd=mix(clamp(uZm.x*15.,.00002,.016),.030,zz);if((G.x-mix(.034,.026,zz))/fd+mix(.12,.0,zz)<ignT(gl_FragCoord.xy))discard;}
+  #else
   {float fd=clamp(uZm.x*15.,.00002,.016);if((G.x-mix(.034,.020,smoothstep(3.5,6.,uZm.y)))/fd+.12<ignT(gl_FragCoord.xy))discard;}
+  #endif
   c*=mix(1.,mix(.30,1.,smoothstep(.0,.26,nv0)),fine);c=mix(min(c,vec3(.16)),c,max(1.-fine,smoothstep(.12,.42,nv0))); // no glitter along the outline
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_FUZZ=`uniform highp sampler2D tWet;uniform vec4 uDm;in vec3 P,N;in vec2 U;in vec3 W;flat in float K;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
