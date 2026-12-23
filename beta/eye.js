@@ -808,7 +808,7 @@ void main(){if(uBv.w>.5){vec2 w=(P.xy-uDm.xy)/uDm.zw;if(min(w.x,w.y)>0.&&max(w.x
 vec3 L=uKey.xyz,cl=uCur.xyz-P,V=normalize(uCam.xyz-P);float d2=dot(cl,cl);cl/=sqrt(d2);float s=mix(.40,1.,shadowKh(P+L*.022,N*.4)),sc=mix(.40,1.,shadowCh(P+cl*.022,N*.4)),y=clamp(U.y,-1.,1.),dp=smoothstep(3.,14.,uZm.y);
   vec3 a=mix(vec3(.31,.225,.165),vec3(.56,.440,.340),K)*mix(vec3(1.),vec3(.26,.22,.20),sat(uEd[0].x*1.1)),n=normalize(W*y+normalize(cross(W,cross(V,W)))*sqrt(1.-y*y));n=normalize(mix(N,n,.25+.75*dp));
   float um=uZm.x*12000.,f=smoothstep(3.,1.,um);if(f>0.){float x=(U.x*K*90.+.27*vn(vec2(y*1.7+K*41.,U.x*K*47.))+.12*vn(vec2(y*7.,U.x*K*170.)))*3.,fx=fract(x);a*=1.+f*(.13*smoothstep(.62,1.,fx)*(.35+.9*vn(vec2(floor(x)*3.7,y*1.4)))-.07*smoothstep(.16,.0,fx)-.02);}
-  vec3 c=a*(uKeyC.rgb*uKey.w*s*sat(dot(n,L)*.6+.4)+uCurC.rgb*uCur.w/(d2+.12)*sc*sat(dot(n,cl)*.6+.4)+vec3(.150,.142,.136))/PI*1.12;
+  vec3 c=a*(uKeyC.rgb*uKey.w*s*sat(dot(n,L)*.6+.4)+uCurC.rgb*uCur.w/(d2+.12)*sc*sat(dot(n,cl)*.6+.4)+mix(vec3(.105,.098,.093),vec3(.150,.142,.136),dp))/PI*1.12;
   c+=(env(reflect(-V,n),4.)*.02*(uKey.w/2.6)*mix(.2,1.,s)+uCurC.rgb*uCur.w/(d2+.12)*sc*spec(n,V,cl,.4,.046)*.2)*mix(.55,1.,dp);
   o=vec4(enc(c),P.z-uCamF.w);dO=vec4(0);}`;
 const FS_PROBE=`in vec3 P;in vec2 U;layout(location=0) out vec4 o;layout(location=1) out vec4 c;void main(){o=vec4(1.,U,P.z);c=vec4(0);}`;
@@ -2074,7 +2074,7 @@ const THEME={presets:IRIS.length,seed:41.7,axis:[-.085,.0],retBox:()=>({x:S.rb[0
     let vs,tF,tC;const R=rng(77),LL=lashes(21),pores=[],pit=[],fold=x=>crJ(x)-gapU(x);
     // pores: sparse and tiny on the lids, larger toward brow, nose and cheek; every lash has its follicle
     for(let i=0;i<17000;i++){const x=(R()-.5)*4.4,y=(R()-.5)*4.4,L=lidNear(x,y);if(R()>mix(.62,.16,L)||y>upB(x)-.05&&y<upB(x)+.09||y<loB(x)+.05&&y>loB(x)-.08&&abs(x+.2)<1.3)continue;
-      const z=mix(.0024+.0062*R()*R(),.0013+.0013*R(),L)*(1+.35*ss(-.9,-1.9,x)+.25*ss(.6,1.4,y));pit.push([x,y,z,0,z*mix(.46,.32,L),z*.05,0,R()*6.28]);pores.push([x,y,L]);}
+      const z=mix(.0022+.0044*R()*R(),.0013+.0013*R(),L)*(1+.35*ss(-.9,-1.9,x)+.25*ss(.6,1.4,y));pit.push([x,y,z,0,z*mix(.33,.28,L),z*.025,0,R()*6.28]);pores.push([x,y,L]);}
     for(const l of LL){const s=l[1],e=(s>0?.036:.046)+l[2];pit.push([l[0],s>0?upB(l[0])+e:loB(l[0])-e,l[8]*2.6,0,e>.072?1.02:1.36,l[8]*.42,2,R()*6.28]);}
     for(let i=0;i<9;i++){const x=(R()-.5)*3.6,y=(R()-.5)*1.7;if(lidNear(x,y)<.5)pit.push([x,y,.008+.009*R(),0,.0,.0032,1,R()*6]);}
     const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pit.flat()),gl.STATIC_DRAW);const pv=vao([[0,4,pb,1,8,0],[1,4,pb,1,8,4]]);
