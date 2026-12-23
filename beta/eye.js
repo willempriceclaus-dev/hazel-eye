@@ -800,10 +800,10 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   sp*=mix((S==2?.50:.64)*vec3(1.,.965,.93)*(.55+.90*smoothstep(.25,.75,.6*vn(U*vec2(150.,190.))+.4*vn(U*vec2(41.,53.)))),vec3(1.),max(wet,rm)); /* dry skin is matt between its fine oily spots */
   float dr=(1.-wet)*(1.-rm)*(1.-wf)*(1.-.7*max(shad,ink));sp*=mix(1.,.13,dr);
   if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
-    vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.75*exp(-dot(z2,z2))+.80*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
+    vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.42*exp(-dot(z2,z2))+.50*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
     zo*=(.25+1.15*smoothstep(.34,.66,fbm(U*4.3+11.)))*(1.-.6*sat(uEd[0].x));
-    vec2 tl=(uZm.y<4.?mix(textureGrad(tN,.5+U/DU,dx*5.,dy*2.2).xy,n.xy,smoothstep(2.,4.,uZm.y)):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
-    vec3 fw_=min(max(env(Rf,1.8)*(uKey.w/2.6)-1.6,0.)*2.1,20.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
+    vec2 tl=(uZm.y<4.?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
+    vec3 fw_=min(max(env(Rf,2.9)*(uKey.w/2.6)-1.6,0.)*1.7,15.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
     sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.3;}
   sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45)*mix(1.,.35,dr);
   if(uEd[3].z>0.&&shad>.01){vec2 gq=U*(uZm.y>2.5?1500.:700.),gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*30.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
@@ -962,7 +962,7 @@ void main(){
     float irr=uPup.y,pul=1.+.10*uMisc.y,blood=1.;
     if(uBv.z>0.){vec2 q=((ve-.5)*3.5-uCb.xy)*uCb.zw;if(max(abs(q.x),abs(q.y))<1.){vec4 k=textureLod(tCl,.5+.5*q,0.);blood=mix(1.,k.a>.01?mix(.30,1.70-1.05*dot(k.rgb/k.a,vec3(.8,.3,.3)),k.a):.30,uBv.z);}}
     vec3 a=mix(vec3(.640,.592,.520),vec3(.655,.640,.612),smoothstep(.95,.52,r));a=mix(a,vec3(.62,.52,.40),.16*fbm(p.xy*3.1)+.10*smoothstep(.7,1.,abs(p.x)));
-    a*=.93+.13*fbm(p.xy*6.)+.014*(vn(p.xy*118.)-.5)+.010*(vn(p.xy*260.)-.5);a*=.62+.76*en.z;
+    a*=.93+.13*fbm(p.xy*6.)+.014*(vn(p.xy*118.)-.5)+.010*(vn(p.xy*260.)-.5);{float cz=smoothstep(2.,7.,uZm.y);en.xy*=mix(.25,1.,max(cz,lim<1.?0.:0.));a*=mix(1.,.62+.76*en.z,mix(.22,1.,cz));} /* from a normal distance the clear, wet surface hides the weave below */
     vec3 pink=mix(mix(vec3(.600,.265,.225),vec3(.670,.375,.330),smoothstep(-.115,-.03,cn.y)),mix(vec3(.735,.385,.330),vec3(.790,.480,.390),.55*fs.y),carW);pink=mix(pink,vec3(.70,.45,.40),.30*exp(-pow((cn.y+.006)/.020,2.)));pink*=(.84+.32*fbm(pw.xy*19.))*(.78+14.*fs.x);pink*=exp(-fs.z*vec3(.07,.62,.56)*.15);
     if(irr>.05){vec4 v2=textureLod(tVe,ve,2.3)+.6*textureLod(tVe,ve,3.6);v0.r+=v2.r*irr*1.15;v0.g+=v2.g*irr*.55;} /* swollen vessels are wider, not only darker */float vf=1.-.75*tisM,deep=v0.g*vf,fine=v0.r*vf*blood,cap=v0.b*blood,mic=v0.a*blood*vf;
     float bed=.10*smoothstep(.62,1.02,abs(pw.x))+.22*smoothstep(.14,.0,cn.y)*smoothstep(-.60,-.86,pw.x)+.05*fbm(p.xy*2.3+5.); // diffuse flush toward the corners
@@ -975,9 +975,9 @@ void main(){
     vec3 nb=normalize(nw+.05*vec3(vn(p.xy*26.)-.5,vn(p.xy*26.+9.)-.5,0.)-E2W(vec3(en.xy,0.))*.8-tisM*vec3(fg,0.)*.9);
     vec3 wr=vec3(.50,.36,.30);
     vec3 d1=max((dot(nb,uKey.xyz)+wr)/(1.+wr),0.),dd=max((dot(nb,cl)+wr)/(1.+wr),0.);
-    vec3 s3=vec3(mix(sh,sqrt(sh),.6),mix(sh,sqrt(sh),.25),mix(sh,sqrt(sh),.2)),c3=vec3(mix(sc,sqrt(sc),.6),mix(sc,sqrt(sc),.25),sc);
+    vec3 s3=.13+.87*vec3(mix(sh,sqrt(sh),.6),mix(sh,sqrt(sh),.35),mix(sh,sqrt(sh),.3)),c3=vec3(mix(sc,sqrt(sc),.6),mix(sc,sqrt(sc),.25),sc);
     vec3 ao3=pow(vec3(mix(ao,1.,.10+.30*uLid.z)),vec3(.96,1.01,1.03));
-    col=a*(d1*s3*K/PI+dd*c3*CL/PI+vec3(.150,.152,.154)*(1.+2.1*smoothstep(.62,.95,pw.x))*(1.+.7*uLid.z))*ao3;
+    col=a*(d1*s3*K/PI+dd*c3*CL/PI+vec3(.205,.207,.212)*(1.+1.5*smoothstep(.62,.95,pw.x))*(1.+.7*uLid.z))*ao3;
   }
   // ---- through the cornea ----
   float al=0.;
