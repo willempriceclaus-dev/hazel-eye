@@ -416,9 +416,9 @@ uniform float uSh,uSS;
 vec4 shrink(vec2 u){vec2 z=vec2(textureSize(tS,0)),p=u*z;ivec2 b=ivec2(floor(p)),m=ivec2(z)-1;vec4 s=vec4(0);float w=0.;
   for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 i=b+ivec2(x,y);vec2 d=(vec2(i)+.5-p)/uSS;vec4 t=texelFetch(tS,clamp(i,ivec2(0),m),0);t.rgb=max(t.rgb,0.);float k=exp(-dot(d,d)*3.4)*step(dot(d,d),1.3);s+=vec4(t.rgb/(1.+max(t.r,max(t.g,t.b))*.35),t.a)*k;w+=k;}
   s/=w;s.rgb/=max(1.-max(s.r,max(s.g,s.b))*.35,.02);return s;}
-vec3 scene(vec2 u){vec4 s=uSS>1.1?shrink(u):texture(tS,u);if(uSh>.01){vec2 e=1./vec2(textureSize(tS,0));vec3 a=texture(tS,u+vec2(e.x,0.)).rgb,b=texture(tS,u-vec2(e.x,0.)).rgb,c=texture(tS,u+vec2(0.,e.y)).rgb,d=texture(tS,u-vec2(0.,e.y)).rgb,mn=min(min(a,b),min(c,d)),mx=max(max(a,b),max(c,d));s.rgb=clamp(s.rgb+(s.rgb-(a+b+c+d)*.25)*uSh,min(mn,s.rgb),max(mx,s.rgb));}vec4 d=texture(tD,u);float c=max(abs(clamp(s.a*uRes.z,-26.*RS,26.*RS))*.5,d.a);
+vec3 scene(vec2 u){vec4 s=uSS>1.1?shrink(u):texture(tS,u);if(uSh>.01){vec2 e=1./vec2(textureSize(tS,0));vec3 a=texture(tS,u+vec2(e.x,0.)).rgb,b=texture(tS,u-vec2(e.x,0.)).rgb,c=texture(tS,u+vec2(0.,e.y)).rgb,d=texture(tS,u-vec2(0.,e.y)).rgb,mn=min(min(a,b),min(c,d)),mx=max(max(a,b),max(c,d));s.rgb=clamp(s.rgb+(s.rgb-(a+b+c+d)*.25)*uSh,min(mn,s.rgb),max(mx,s.rgb));}if(uRes.z<=.05)return max(s.rgb,0.);vec4 d=texture(tD,u);float c=max(abs(clamp(s.a*uRes.z,-26.*RS,26.*RS))*.5,d.a);
   return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
-vec3 plain(vec2 u){vec4 s=texture(tS,u);vec4 d=texture(tD,u);float c=max(abs(clamp(s.a*uRes.z,-26.*RS,26.*RS))*.5,d.a);return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
+vec3 plain(vec2 u){vec4 s=texture(tS,u);if(uRes.z<=.05)return max(s.rgb,0.);vec4 d=texture(tD,u);float c=max(abs(clamp(s.a*uRes.z,-26.*RS,26.*RS))*.5,d.a);return mix(max(s.rgb,0.),d.rgb,smoothstep(.45,1.5,c));}
 vec3 tone(vec3 x){ // filmic curve with a soft highlight desaturation
   float p=max(x.r,max(x.g,x.b));x=mix(x,vec3(dot(x,vec3(.25,.6,.15))),.55*smoothstep(1.5,14.,p));
   x*=.92;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return sat(a/b);}
@@ -800,7 +800,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec3 sp=dr>.985?env(R,5.6)*(.35+.40*oil*oil)*f1*(uKey.w/2.6)*win*so*pool*.09:(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.13+.40*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.22)*f1*(uKey.w/2.6)*win*so*pool;
   if(dr<=.985)sp*=mix((S==2?.50:.64)*vec3(1.,.965,.93),vec3(1.),max(wet,rm)); /* dry skin is matt between its fine oily spots */
   if(dr<=.985)sp*=mix(1.,.13,dr);
-  if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
+  if(dr>.01&&dot(Ng,normalize(L+V))>.64){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
     vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.42*exp(-dot(z2,z2))+.50*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
     zo*=(.30+1.15*smoothstep(.20,.66,m.a))*(1.-.6*sat(uEd[0].x));
     vec2 tl=(uZm.y<4.&&abs(U.x)<DU*.5-.20?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
@@ -2495,7 +2495,7 @@ function setup(){
   put('cur',...L,FX.le>.003?165*FX.le:THEME.curI(S)*mix(1,.55,zk));put('curC',...(FX.le>.003?[1,.965,.93]:THEME.curC(S)),S.hold);
   put('pup',S.pupil,max(.72*ss(.05,1,S.irr),Math.pow(S.red||0,.6)),S.wet,S.retA*(1+.5*S.hold));
   put('misc',S.zm,S.beat,S.film||0,S.frame%1024);
-  put('res',RT.w,RT.h,(RT.h/1440)*THEME.dof*(.26+.40*ss(1.1,6,z)+.34*ss(6,20,z))*Math.pow(min(z,12),.72)*Math.pow(max(z/12,1),.60),S.boot);
+  put('res',RT.w,RT.h,(RT.h/1440)*THEME.dof*(.26*ss(1,1.6,z)+.40*ss(1.1,6,z)+.34*ss(6,20,z))*Math.pow(min(z,12),.72)*Math.pow(max(z/12,1),.60),S.boot);
   put('zm',2*tx*(D-.15)/RT.w,z,ss(Math.log(7),Math.log(70),S.zoom),1/(1+(z-1)*.3));put('rt',S.fc[0],S.fc[1],S.fB,S.retA);put('rq',S.qc[0],S.qc[1],0,0);
   const A0=[g[0]*1.1,g[1]*1.1,g[2]*1.1];S.mv=new Float32Array(view(A0,[A0[0],A0[1],A0[2]+1],[0,1,0]));camInfo={tx,ty};
 }
@@ -2557,7 +2557,7 @@ function steadyPic(pass,src,flat){if(TA.rt!==RT){TA.rt=RT;TA.f=[RT.extra(),RT.ex
   const w=TA.ok&&S.dt<.1?clamp(1-Math.exp(-(TA.dt||S.dt)/(mv>1e-7?.013:.042)),mv>1e-7?.14:.07,1):1;pass(P.taa,to,{tS:src.c[0],tH:old.c[0],uPM:TA.p,uA:[w,mv>1e-7?1:0,TA.fo-S.focus,0]});TA.p.set(TA.m);TA.fo=S.focus;TA.ok=true;TA.i^=1;return to;}
 function finish(pass,src=RT.m,flat){
   if(Q.taa)src=steadyPic(pass,src,flat);
-  pass(P.coc,RT.c,{tS:src.c[0]});pass(P.dof,RT.d,{tC:RT.c.c[0]});pass(P.fill,RT.e,{tC:RT.d.c[0]});
+  if(F[SLOT.res+2]>.05){pass(P.coc,RT.c,{tS:src.c[0]});pass(P.dof,RT.d,{tC:RT.c.c[0]});pass(P.fill,RT.e,{tC:RT.d.c[0]});} // from a normal distance all of the eye is sharp, as in a real portrait
   pass(P.film,null,{uSh:max(.55*ss(1.05,.60,scale),Q.taa?.95*ss(1.75,1.,scale):0),uSS:RT.w/W,tS:src.c[0],tD:RT.e.c[0]});
 }
 function step(dt){S.dt=dt;for(let n=max(1,Math.ceil(dt/.006)),i=0;i<n;i++){const h=dt/n;S.t+=h;moveGaze(h);moveLids(h);moveBody(h);}
