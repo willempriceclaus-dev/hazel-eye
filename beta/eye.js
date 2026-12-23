@@ -1293,7 +1293,7 @@ vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureL
 
 // untouched skin counts as 1; the window is wide, so its light is soft: the patches are blurred with distance through the water
 const FS_TCAB=`uniform highp sampler2D tH;uniform sampler2D tA;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=textureSize(tH,0);float a=0.,w=0.,hm=0.,hs=0.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){float h=texelFetch(tH,clamp(c+ivec2(x,y)*3,ivec2(0),s-1),0).x;hm=max(hm,h);hs+=h*exp(-float(x*x+y*y)*.42);}
-  if(hm<=0.){o=vec4(1.,0.,1.,1.);return;}float d=3.88/float(s.x),r=clamp(1.7+hm*.30/d,2.1,5.6),st=r>3.?2.:1.;for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){ivec2 n=clamp(c+ivec2(x,y)*int(st),ivec2(0),s-1);float g=exp(-float(x*x+y*y)*st*st/(r*r));vec4 q=texelFetch(tA,n,0);a+=g*(q.a>0.?q.r:texelFetch(tH,n,0).x>0.?.25:1.);w+=g;}o=vec4(clamp(a/w,0.,6.),smoothstep(.0,.030,hs/7.),1.,1.);}`;
+  if(hm<=0.){o=vec4(1.,0.,1.,1.);return;}float d=3.88/float(s.x),r=clamp(1.7+hm*.26/d,2.1,4.0);int R=r>2.8?6:4;for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){if(x*x+y*y>R*R)continue;ivec2 n=clamp(c+ivec2(x,y),ivec2(0),s-1);float g=exp(-float(x*x+y*y)/(r*r));vec4 q=texelFetch(tA,n,0);a+=g*(q.a>0.?q.r:texelFetch(tH,n,0).x>0.?.25:1.);w+=g;}o=vec4(clamp(a/w,0.,6.),smoothstep(.0,.030,hs/7.),1.,1.);}`;
 
 // closes hairline gaps where two pieces of the face meet, and keeps the groove behind the lid no deeper than the lid is thick
 const FS_TFIX=`uniform highp sampler2D tA;out vec4 o;vec4 b(ivec2 c){return texelFetch(tA,clamp(c,ivec2(0),textureSize(tA,0)-1),0);}
