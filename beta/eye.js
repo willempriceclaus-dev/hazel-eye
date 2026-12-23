@@ -619,7 +619,7 @@ float rid(vec2 p){return 1.-abs(2.*vn(p)-1.);}
 void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx*12000.;vec3 mg=margin(p);float mar=mg.z*smoothstep(.80,.48,mg.y),dry=1.-mar;
   float f=smooth3(tF,u),c=smooth3(tC,u),h=0.;vec2 z=along(p);
   float cl=smoothstep(3.2,.7,um); // close up, the strokes drawn for the whole face give way to the net of furrows and the cells themselves
-  float s1=mix(43.,57.,L),s2=mix(130.,158.,L);vec2 n1=net(z*s1,3.,mix(.145,.115,L),.20),n2=net(z*s2+7.,11.,.17,.16);
+  float s1=48.,s2=142.; /* one size everywhere: letting it change with the place stretched the net into waves beside the corners */vec2 n1=net(z*s1,3.,mix(.145,.115,L),.20),n2=net(z*s2+7.,11.,.17,.16);
   float am=(.45+1.1*vn(p*2.7+8.))*(1.-.38*smoothstep(-1.35,-1.9,p.x)),cut=max(max(n1.x*mix(.215,.135,L)*am,n2.x*mix(.082,.068,L)*(.6+.8*vn(p*13.))),f*mix(.70,.80,L)*(1.-.62*cl));
   h=-cut*(1.-.30*cl)-(mix(.110,.050,L)*(1.-.42*smoothstep(-1.35,-1.9,p.x))*(.25+1.5*smoothstep(.2,.8,vn(p*4.3+2.)))*n1.y+mix(.023,.018,L)*n2.y)*(1.-.35*cl); // plateaus are gently domed
   h=h*dry-c;h+=(.060*(fbm(p*vec2(61.,83.))-.5)+.030*(vn(p*240.)-.5))*dry+.62*(fbm(p*8.)-.5)+.34*(vn(p*19.+4.)-.5)*(1.-.55*L);
