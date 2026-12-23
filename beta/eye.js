@@ -113,7 +113,7 @@ vec3 upperS(vec2 p){ // plate and fold share this height field; the fold rolls s
   z-=k*.0085*(1.-o)*exp(-e*e/.0011);
   if(e>0.){z+=k*o*.122*(1.-exp(-e/.036))*exp(-e/.50);p.y-=k*o*.082*exp(-e/.15)*(1.-exp(-e/.014));} // the skin above hangs over the plate like an awning
   else z-=k*o*(.044*exp(e/.055)-.012*exp(-pow((e+.15)/.09,2.)));
-  z+=k*o*(.010*exp(-pow((e-.115)/.035,2.))-.012*exp(-pow((e-.165)/.022,2.)))*smoothstep(.4,.75,vn(vec2(p.x*1.7,31.)));
+  z+=k*o*(.007*exp(-pow((e-.115)/.045,2.))-.005*exp(-pow((e-.165)/.034,2.)))*smoothstep(.4,.75,vn(vec2(p.x*1.7,31.)));
   return vec3(p,z);
 }
 vec3 lowerS(vec2 p){
@@ -777,7 +777,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   ao*=(1.-.16*smoothstep(.05,.95,P.y-yc)*step(0.,P.y-yc))*(1.-.08*smoothstep(-1.15,-2.4,P.x))*(1.-.10*smoothstep(1.2,2.6,P.x));
   if(S!=2)ao*=1.-.13*smoothstep(.3,1.,uLid.z)*smoothstep(1.5,.6,length(P.xy));
   // where the fold hangs over the plate it is dark, and its lip turns away from the light
-  float pf=1.,fv=1.,fw=1.;if(S!=2&&k>.01&&abs(dc)<.12){fv=(.42+.90*vn(vec2(P.x*4.3,51.)))*(.72+.56*vn(vec2(P.x*29.,53.)));fw=.55+.9*vn(vec2(P.x*7.9,57.));}if(S==0)pf=(1.-.72*k*(.7+.3*fv)*exp(min(dc,0.)/(.011*fw+.004)))*(1.-.30*k*exp(min(dc,0.)/.045));if(S==1){float ec=max(I.x-(yc-edgeU(P.x)),0.);float d2=ec-.050-.045*vn(vec2(P.x*2.7,61.)),k2=k*smoothstep(.46,.70,vn(vec2(P.x*2.3,67.)));pf=(1.-k*(.60*(.6+.4*fv)*exp(-ec/(.009*fw+.003))+.30*smoothstep(.05,-.70,Ng.y)*exp(-ec/.07)))*(1.-.12*k*exp(-ec/.30))*(1.-k2*(.26*exp(-d2*d2/.00006)+.10*exp(-abs(d2)/.022)));}
+  float pf=1.,fv=1.,fw=1.;if(S!=2&&k>.01&&abs(dc)<.12){fv=(.42+.90*vn(vec2(P.x*4.3,51.)))*(.72+.56*vn(vec2(P.x*29.,53.)));fw=.55+.9*vn(vec2(P.x*7.9,57.));}if(S==0)pf=(1.-.72*k*(.7+.3*fv)*exp(min(dc,0.)/(.011*fw+.004)))*(1.-.30*k*exp(min(dc,0.)/.045));if(S==1){float ec=max(I.x-(yc-edgeU(P.x)),0.);float d2=ec-.050-.045*vn(vec2(P.x*2.7,61.)),k2=.4*k*smoothstep(.40,.95,vn(vec2(P.x*2.3,67.)));pf=(1.-k*(.60*(.6+.4*fv)*exp(-ec/(.009*fw+.003))+.30*smoothstep(.05,-.70,Ng.y)*exp(-ec/.07)))*(1.-.12*k*exp(-ec/.30))*(1.-k2*(.26*exp(-d2*d2/.00006)+.10*exp(-abs(d2)/.022)));}
   if(S==2&&abs(I.x-lowC(P.x))<.24){float lc=I.x-lowC(P.x),lk=lowK(P.x);pf=1.-lk*(.26*exp(-lc*lc/(lc>0.?.00010:.0006))+.07*exp(-lc*lc/.006));lc-=.105+.03*sin(P.x*3.);pf*=1.-lk*smoothstep(-.35,-.8,P.x)*.13*exp(-lc*lc/(lc>0.?.00008:.0005));}ps*=pf;
   ao*=1.-.62*pun;
   float cav=mix(n.z,.62,mar*(1.-dp)),cao=mix(1.,smoothstep(-.12,.74,cav),.80);
@@ -796,12 +796,13 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // sharp surface reflection: an oily lobe and a dry one, both from the room itself
   float oil=mix(m.a*(1.-.65*max(shad,ink)),1.,wet),r1=calmR(Nd,mix(mix(.47,.29,oil),mix(.17,.16,wf),wet)),r2=calmR(Nd,mix(.62,.30,wet)),nv=facing(Nd,V);vec3 R=reflect(-V,Nd);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.22,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
-  vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.13+.40*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.22)*f1*(uKey.w/2.6)*win*so*pool;
-  sp*=mix((S==2?.50:.64)*vec3(1.,.965,.93)*(.55+.90*smoothstep(.25,.75,.6*vn(U*vec2(150.,190.))+.4*vn(U*vec2(41.,53.)))),vec3(1.),max(wet,rm)); /* dry skin is matt between its fine oily spots */
-  float dr=(1.-wet)*(1.-rm)*(1.-wf)*(1.-.7*max(shad,ink));sp*=mix(1.,.13,dr);
+  float dr=(1.-wet)*(1.-rm)*(1.-wf)*(1.-.7*max(shad,ink));
+  vec3 sp=dr>.985?env(R,5.6)*(.35+.40*oil*oil)*f1*(uKey.w/2.6)*win*so*pool*.09:(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.13+.40*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.22)*f1*(uKey.w/2.6)*win*so*pool;
+  if(dr<=.985)sp*=mix((S==2?.50:.64)*vec3(1.,.965,.93),vec3(1.),max(wet,rm)); /* dry skin is matt between its fine oily spots */
+  if(dr<=.985)sp*=mix(1.,.13,dr);
   if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
     vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.42*exp(-dot(z2,z2))+.50*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
-    zo*=(.25+1.15*smoothstep(.34,.66,fbm(U*4.3+11.)))*(1.-.6*sat(uEd[0].x));
+    zo*=(.30+1.15*smoothstep(.20,.66,m.a))*(1.-.6*sat(uEd[0].x));
     vec2 tl=(uZm.y<4.?mix(textureGrad(tN,.5+U/DU,dx*4.5,dy*2.).xy,n.xy,mix(.22,1.,smoothstep(2.,4.,uZm.y))):n.xy)*3.6;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.10,.70,n.z)*(.25+1.3*vn(U*vec2(41.,83.)+9.));
     vec3 fw_=min(max(env(Rf,2.9)*(uKey.w/2.6)-1.6,0.)*1.7,15.)*win*pool,cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
     sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.3;}
@@ -1004,6 +1005,7 @@ void main(){
     vec3 l1=K*sh*s1*(sat(dot(ni,k1))*.85+.15)*c1,l2=CL*sc*s2*(sat(dot(ni,k2))*.85+.15)*c2;
     vec3 ic=a*((l1+l2)*1.05/PI*.86+vec3(.085,.085,.086)*aoi)*mix(aoi,1.,.30);ic+=a*(K*sh*c1+CL*sc*c2)*mix(.085,.105,dp)*(1.-.6*nh.w); // light diffusing inside the stroma
     ic+=(l1+l2)*pow(sat(dot(ni,normalize(k2+W2E(V)))),22.)*mix(.012,.030,dp)*aoi;
+    ic=pow(max(ic,0.),vec3(1.10))*.86; // a real iris is darker than the skin round it
     // ---- pupil and what lies behind it ----
     float edge=smoothstep(.004,-.010,rho);if(uZm.y>4.)edge=smoothstep(.0012,-.0006,rho);
     vec3 pu=vec3(.0036,.0040,.0048);vec2 pp=qp/max(uPup.x,.02);
