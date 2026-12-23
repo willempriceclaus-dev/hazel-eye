@@ -381,7 +381,7 @@ vec4 cat(vec2 u){vec2 s=vec2(textureSize(tH,0)),p=u*s,c=floor(p-.5)+.5,f=p-c,w0=
   return r/(w.x*w.y+(w0.x+w3.x)*w.y+w.x*(w0.y+w3.y));}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(tS,0)-1;vec4 c=texelFetch(tS,p,0);vec3 k=tm(c.rgb),a=k,b=k*k;float z0=c.a,z1=c.a;
   for(int i=0;i<4;i++){vec4 t=texelFetch(tS,clamp(p+(i<2?ivec2(i*2-1,0):ivec2(0,i*2-5)),ivec2(0),m),0);vec3 q=tm(t.rgb);a+=q;b+=q*q;z0=min(z0,t.a);z1=max(z1,t.a);}
-  a/=5.;vec3 s=sqrt(max(b/5.-a*a,0.))*(uA.y>.5?1.35:2.3)+.0015;vec2 u=v;vec4 h;
+  a/=5.;vec3 s=sqrt(max(b/5.-a*a,0.))*(uA.y>.5?1.35:1.9)+.0015;vec2 u=v;vec4 h;
   if(uA.y>.5){vec2 n=v*2.-1.;vec3 d=uCamF.xyz+uCamR.xyz*n.x*uCamR.w+uCamU.xyz*n.y*uCamU.w;vec4 q=uPM*vec4(uCam.xyz+d*((c.a+uCamF.w-uCam.z)/d.z),1.);u=q.xy/q.w*.5+.5;h=max(cat(u),vec4(vec3(0.),-99.));}else h=texelFetch(tH,p,0);
   if(any(greaterThan(abs(u-.5),vec2(.5)))){o=c;return;}
   vec3 H=clamp(tm(h.rgb),a-s,a+s),r=mix(H,k,uA.x);o=vec4(r/max(1.-max(r.r,max(r.g,r.b)),.003),mix(clamp(h.a+uA.z,z0,z1),c.a,uA.x));}`;
@@ -2551,7 +2551,7 @@ function render(){
 // share of a new frame: about a hundredth of a second of memory, whatever the frame rate
 function steadyPic(pass,src,flat){if(TA.rt!==RT){TA.rt=RT;TA.f=[RT.extra(),RT.extra()];TA.ok=false;}TA.n++;if(!TA.on||flat){TA.ok=false;return src;}
   const to=TA.f[TA.i],old=TA.f[TA.i^1];let mv=0;for(let i=0;i<16;i++)mv=max(mv,abs(TA.m[i]-TA.p[i]));
-  const w=TA.ok&&S.dt<.1?clamp(1-Math.exp(-(TA.dt||S.dt)/.013),mv>1e-7?.14:.085,1):1;pass(P.taa,to,{tS:src.c[0],tH:old.c[0],uPM:TA.p,uA:[w,mv>1e-7?1:0,TA.fo-S.focus,0]});TA.p.set(TA.m);TA.fo=S.focus;TA.ok=true;TA.i^=1;return to;}
+  const w=TA.ok&&S.dt<.1?clamp(1-Math.exp(-(TA.dt||S.dt)/(mv>1e-7?.013:.042)),mv>1e-7?.14:.07,1):1;pass(P.taa,to,{tS:src.c[0],tH:old.c[0],uPM:TA.p,uA:[w,mv>1e-7?1:0,TA.fo-S.focus,0]});TA.p.set(TA.m);TA.fo=S.focus;TA.ok=true;TA.i^=1;return to;}
 function finish(pass,src=RT.m,flat){
   if(Q.taa)src=steadyPic(pass,src,flat);
   pass(P.coc,RT.c,{tS:src.c[0]});pass(P.dof,RT.d,{tC:RT.c.c[0]});pass(P.fill,RT.e,{tC:RT.d.c[0]});
