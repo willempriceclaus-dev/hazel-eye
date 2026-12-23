@@ -1165,7 +1165,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   float rim=exp(-he/.0032)*(1.-wt);vec2 g=gs+gx*.55*rim;{float th=exp(-max(he,0.)/.009)*(1.-wt),rp=(1.-wt)*smoothstep(.003,.016,he)*uEn.z*.16;g+=th*(.10*vec2(vn(p.xy*71.)-.5,vn(p.xy*71.+20.)-.5)+.07*vec2(vn(p.xy*163.+3.)-.5,vn(p.xy*163.+50.)-.5)); // a thin sheet still follows the skin beneath it; a running one is never flat
     g+=rp*(vec2(.46,.40)*vec2(vn(vec2(p.x*17.,p.y*4.6+uCam.w*4.))-.5,vn(vec2(p.x*13.+7.,p.y*6.+uCam.w*5.))-.5)+.20*vec2(vn(vec2(p.x*37.,p.y*10.+uCam.w*9.))-.5,vn(vec2(p.x*31.+7.,p.y*13.+uCam.w*10.))-.5)+.09*vec2(vn(vec2(p.x*61.,p.y*21.+uCam.w*17.))-.5,vn(vec2(p.x*55.+9.,p.y*25.+uCam.w*19.))-.5));}
   if(uEn.w>0.&&wt>.5&&he>.003){vec2 w=p.xy*vec2(11.,12.)+vec2(uCam.w*.05,0.),ic=floor(w),r2=h22(ic+7.);if(h21(ic+3.)>1.-.11*uEn.w){vec2 b=w-ic-.3-.4*r2;float r=.05+.13*r2.x*r2.y+.03*r2.x,l=length(b)/r;if(l<1.6)g+=b/max(length(b),1e-4)*(.75*exp(-pow((l-1.)/.20,2.))-.15*exp(-l*l*2.));}} // a few bubbles ride in the pool
-  {float ne=wt*smoothstep(.13,-.03,p.y-edgeL(p.x));g+=ne*vec2(.46*(vn(vec2(p.x*9.,p.y*6.+uCam.w*.25))-.5)+.26*(vn(vec2(p.x*21.+4.,p.y*9.-uCam.w*.2))-.5),.26*(vn(vec2(p.x*13.+9.,p.y*8.+uCam.w*.2))-.5));} // held up by every lash root along the rim, the brim is never level
+  {float ne=uMu.y*wt*smoothstep(.13,-.03,p.y-edgeL(p.x));g+=ne*vec2(.46*(vn(vec2(p.x*9.,p.y*6.+uCam.w*.25))-.5)+.26*(vn(vec2(p.x*21.+4.,p.y*9.-uCam.w*.2))-.5),.26*(vn(vec2(p.x*13.+9.,p.y*8.+uCam.w*.2))-.5));} // held up by every lash root along the rim, the brim is never level
   g+=.022*uEn.y*vec2(vn(p.xy*31.+uCam.w*2.1)-.5,vn(p.xy*31.+40.-uCam.w*1.7)-.5);
   vec3 N=normalize(vec3(-g,1.)),V=-rd;float nv=max(dot(N,V),.001),F=frD(nv,1.337);
   // refraction: down through the water to the skin and back to the finished picture there
@@ -1742,7 +1742,7 @@ function waterBox(){const s=TR_.see,c=CR;if(!s)return null;let x0=64,x1=-1,y0=32
   let u0=1e9,v0=1e9,u1=-1e9,v1=-1e9;for(const x of [b[0],b[2]])for(const y of [b[1],b[3]])for(const z of [.2,1.2]){const w=F[3]*x+F[7]*y+F[11]*z+F[15],u=(F[0]*x+F[4]*y+F[8]*z+F[12])/w,v=(F[1]*x+F[5]*y+F[9]*z+F[13])/w;u0=min(u0,u);u1=max(u1,u);v0=min(v0,v);v1=max(v1,v);}
   const X=clamp(floor((u0*.5+.5)*RT.w)-2,0,RT.w),Y=clamp(floor((v0*.5+.5)*RT.h)-2,0,RT.h),X1=clamp(Math.ceil((u1*.5+.5)*RT.w)+2,0,RT.w),Y1=clamp(Math.ceil((v1*.5+.5)*RT.h)+2,0,RT.h);return X1>X&&Y1>Y?[X,Y,X1-X,Y1-Y]:null;}
 function water(pass){const T_=TR_,b=waterBox();if(!b)return RT.m;if(!RT.wa)RT.wa=RT.extra();gl.bindFramebuffer(gl.READ_FRAMEBUFFER,RT.m.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,RT.wa.f);gl.blitFramebuffer(b[0],b[1],b[0]+b[2],b[1]+b[3],b[0],b[1],b[0]+b[2],b[1]+b[3],gl.COLOR_BUFFER_BIT,gl.NEAREST);
-  gl.enable(gl.SCISSOR_TEST);gl.scissor(...b);pass(P.water,RT.m,{uDm:DM(),tH:cur(),tB:T_.B.c[0],tZ:T_.Z.c[0],tG:T_.G.c[0],tS:RT.wa.c[0],tCa:T_.C2.c[0],tMir:T.mir,tEnv:T.env,tOn:T_.On,uEn:[T_.gain??1.75,T_.shiver||0,ss(.12,.5,CR.I),TR_.bub||0],uMu:[T_.muc||0,0,0,0],tD0:RT.df.c[0]});beads(RT.m);lidFilm(RT.m);gl.disable(gl.SCISSOR_TEST);return RT.m;}
+  gl.enable(gl.SCISSOR_TEST);gl.scissor(...b);pass(P.water,RT.m,{uDm:DM(),tH:cur(),tB:T_.B.c[0],tZ:T_.Z.c[0],tG:T_.G.c[0],tS:RT.wa.c[0],tCa:T_.C2.c[0],tMir:T.mir,tEnv:T.env,tOn:T_.On,uEn:[T_.gain??1.75,T_.shiver||0,ss(.12,.5,CR.I),TR_.bub||0],uMu:[T_.muc||0,ss(4,7.5,CR.pool),0,0],tD0:RT.df.c[0]});beads(RT.m);lidFilm(RT.m);gl.disable(gl.SCISSOR_TEST);return RT.m;}
 // ---------- crying ----------
 // C fills the eye. How long it is held sets how fast, on one smooth curve; everything after that is up to the water.
 const CR={hold:false,t:0,q:0,I:0,act:0,tap:null,pool:5,skin:0,see:null,spots:[.25,-.35,.62],sT:0,cam:0,drops:[],wet:null,wb:null,LL:null,seeT:0,dabs:[],lastB:0,quiv:0,
@@ -1768,8 +1768,8 @@ function cryBody(dt){const c=CR;
   // tears come one by one, from a few places along the lid, never evenly; with time more places join in
   if(c.hold){c.nx-=dt*tearRate(c.t)*(1+.45*sin(S.t*1.7)*ss(5,14,c.t));if(c.nx<=0){const n=1+floor(6*ss(.5,11,c.t)+.9*random());let j=floor(random()*n);for(let k=0;k<n&&S.t-(c.tl[j]??-9)<.30;k++)j=(j+1)%n;if(S.t-(c.tl[j]??-9)>=.30){c.nx=.4+1.2*random();c.shed(j,2.3+1.5*Math.pow(random(),1.6)+.5*c.I,max(.24,.42+.5*random()-.28*c.I));}}}else c.nx=min(c.nx,.35);
   // a lone tear hesitates under the lashes, then lets go
-  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(mix(.26,.95,ss(.1,1.3,c.off)),.20,ss(5,12,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(1,.75,c.I);
-  const low=TR_.full&&c.pool<2.1;c.low=low||c.low&&c.pool<2.6;const any=c.low||c.hold||c.em.length||c.skin>.03||c.pool>6||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
+  c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=c.tapT>0?mix(.6,.25,ss(3.6,2.4,c.tapT)):c.hold?mix(.33,.22,c.I):mix(mix(.26,.95,ss(.1,1.3,c.off)),.20,ss(5,12,c.off));c.off=c.hold?0:min(20,(c.off??20)+dt);TR_.sp=mix(2.1,.85,ss(0,.35,c.I));
+  const low=TR_.full&&c.pool<1.15;c.low=low||c.low&&c.pool<1.5;const any=c.low||c.hold||c.em.length||c.skin>.03||c.pool>6||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
   const I=c.I;if(I>.004||c.em.length){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
   if(I>.05&&!S.bl)S.nextBlink=min(S.nextBlink,S.t+(.5+2.2*(1-I))*(.6+.8*random()));
@@ -1800,7 +1800,7 @@ function drops_(dt){const c=CR,g=817;for(let i=c.drops.length-1;i>=0;i--){const 
 function spray(){const c=CR;for(const k of c.cl)if(k.V>.25&&random()<.25&&c.tips){const p=tipOf(k);c.drops.push({x:p[0],y:p[1]-.03,z:p[2],vx:(random()-.5)*1.5,vy:-1,V:k.V*.9,t:0,s:random()});k.V*=.1;k.hang=0;k.kick=1.3;k.nd=(k.nd||0)+1;}if(c.pool<8)return;const n=floor(min(6,(c.pool-6.5)*1.1)*random()*c.I*1.4);for(let i=0;i<n;i++){const x=-1.1+2*random(),y=edJ(x)-.02,V=.004+.16*random()**4,a=-1.9+1.6*random();c.drops.push({x,y,z:fzJ(x,y)+.06,vx:cos(a)*(6+22*random()),vy:-4+16*random(),vz:-2-7*random(),V,t:0,s:random(),m:1});}}
 function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.h,gl.RGBA32F,0)]);into(T_.Z);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);T_.all=1;tearOn();tearBase();T_.all=0;}
   if(!T_.full){if(!S.awake||S.blink>.02)return; // the resting tear is poured once the lids are open
-    tearBase();T_.all=1;for(let i=0;i<8;i++)tearStep(1/240,[[-.2,.55,.10*UL,0]],[0,0,0,0],6);T_.all=0;tearOn();tearLight(true);for(let i=0;i<40;i++)tearStep(1/240,[[-.2,.55,.045*UL,0]],[0,0,0,0],6);tearOn();tearLight(true);for(let i=0;i<24;i++){tearStep(1/240,[],[0,0,0,0],12);if(i%8===7)tearOn();}
+    tearBase();T_.all=1;for(let i=0;i<8;i++)tearStep(1/240,[[-.2,.55,.10*UL,0]],[0,0,0,0],6);T_.all=0;tearOn();tearLight(true);for(let i=0;i<40;i++)tearStep(1/240,[[-.2,.55,.014*UL,0]],[0,0,0,0],6);tearOn();tearLight(true);for(let i=0;i<24;i++){tearStep(1/240,[],[0,0,0,0],12);if(i%8===7)tearOn();}
     T_.all=1;relax(6);T_.all=0;tearOn();tearSee(true);tearLight(true);T_.on=T_.full=true;}
   const mv=moved('tb',[F[SLOT.lid],F[SLOT.lid+1],F[SLOT.lid+2]*2,F[SLOT.gaze]*.35,F[SLOT.gaze+1]*.35],.0045);if(mv)tearBase();
   if(S.blink>.93&&c.lastB<=.93&&c.act>0){spray();cling();}c.lastB=S.blink;stretch(dt);T_.muc=kd(T_.muc||0,ss(.25,.6,c.I),dt,c.hold?4:14);if(T_.muc<.01)T_.muc=0;
@@ -1813,7 +1813,7 @@ function tears(dt){const T_=TR_,c=CR;if(!T_.n){tearInit();T_.Z=fbo([tex(T_.w,T_.
   for(let i=0;i<n;i++){const src=[],full=tick&&i===0;T_.all=full?1:0;
     if(c.low||q>0)src.push([-.15,.55,(q||.45)*h*UL,0]); // the gland never quite stops
     const d=i?[]:c.dabs.splice(0,8),b=new Float32Array(32);d.forEach((e,j)=>b.set(e,j*4));
-    tearStep(h,src,[.05*h*UL*(c.pool>2.7?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>2.7?min(3.6,(c.pool-2.5)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],4,b,[-9,-9,-9,7]);if(full)T_.dry=0;T_.all=0;}
+    tearStep(h,src,[.05*h*UL*(c.pool>1.7?1:0),(c.hold||c.tapT>0?2.2e-4:1.4e-3)*h,full?T_.dry/42:0,(c.pool>1.7?min(3.6,(c.pool-1.5)*.20)*(c.hold?.2:1)*h/c.pool:0)+out/n/max(c.pool,2)],4,b,[-9,-9,-9,7]);if(full)T_.dry=0;T_.all=0;}
   if(n||mv){tearLight();tearSee(self.EYE_MANUAL===1);}if(c.act>0)tipSee();T_.bub=kd(T_.bub||0,ss(.35,.8,c.I)*.5*ss(5.5,10,c.pool),dt,c.hold?1.5:9);T_.shiver=clamp(c.I*1.2+S.speed*.05+(S.bl?.8:0),0,1.6)*(c.act>0?1:.15);T.skin.tWet=cur();T.skin.tOn=T_.On;}
 // where the closed lids are wet, water joins them; how far it is stretched follows the gap
 function cling(){const c=CR;c.fb=[];if(c.pool<5||S.bl&&S.bl.amp<.9)return;const n=1+floor(random()*2.4);for(let i=0;i<n;i++){const x=-.78+1.5*(i+random())/n;c.fb.push({x,hw:.07+.13*random(),g:.20+.26*random(),s:0,b:0,r:random(),m:0});}if(c.I>.3&&random()<.75)c.fb.push({x:-.85+.9*random(),hw:.010,g:.42+.34*random(),s:0,b:0,r:random(),m:1});}
