@@ -1341,7 +1341,7 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   float d=uDm.z/float(textureSize(tH,0).x);
   // light gathered or taken away by water close by falls on dry skin too
   float cs=textureLod(tCa,u+(wob(p.xy)+vec2(-.011,.013))/uDm.zw,0.).g*step(.3,textureLod(tD0,v,0.).a)*smoothstep(.02,.0,near);
-  vec3 base=s.rgb*cau(ca)*mix(vec3(1.),vec3(.66,.60,.60),sat(cs*1.15));
+  vec3 base=s.rgb*cau(ca)*mix(vec3(1.),vec3(.56,.47,.46),sat(cs*1.25));
   vec4 Z=bi(tZ,u);vec2 wj=wob(p.xy)/uDm.zw*(1.-smoothstep(.0,.5,Z.z))*smoothstep(.25,.0,max(Z.y-.3,0.));u+=wj;Z=bi(tZ,u);near=max(near,Z.w);if(near<=1e-6&&Z.z<.01){o=vec4(base,s.a);return;}
   if(textureLod(tD0,v,0.).a<.30&&zb>max(textureLod(tB,u,0.).x+near,refz(p.xy)+Z.x*Z.z)+.014){o=s;return;} // a lash in front of the water
   // walk along the ray to the surface itself
