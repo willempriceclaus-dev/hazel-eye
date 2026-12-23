@@ -127,7 +127,7 @@ vec3 lowerS(vec2 p){
 const float MB=.22;
 // a finger drags the skin along: everything near it follows, the skin ahead of it bunches up and it sinks in a little
 vec3 rubbed(vec3 r){vec2 q=(r.xy-uRub.xy)*vec2(1.,1.25);float g=exp(-dot(q,q)/.130),l=length(uRub.zw);vec2 d=l>1e-5?uRub.zw/l:vec2(0.);float ah=dot(q,d);
-  r.z+=uRu2.x*(-.036*exp(-dot(q,q)/.075)+.018*exp(-pow((length(q)-.36)/.16,2.)))+l*g*(.42*smoothstep(-.02,.34,ah)*smoothstep(.62,.30,ah)+.085*smoothstep(.0,.30,ah)*sin(ah*62.+3.*vn(r.xy*7.)));r.xy+=uRub.zw*g;return r;}
+  r.z+=uRu2.x*(-.026*exp(-dot(q,q)/.095)+.006*exp(-pow((length(q)-.36)/.16,2.)))+l*g*(.42*smoothstep(-.02,.34,ah)*smoothstep(.62,.30,ah)+.085*smoothstep(.0,.30,ah)*sin(ah*62.+3.*vn(r.xy*7.)));r.xy+=uRub.zw*g;return r;}
 vec3 skinP0(int s,float x,float b,out vec2 uv,out vec2 info){
   float u=lidu(x),yn;
   if(s==1){float yc=creaseY(x),t=b*b*.75+b*.25;yn=mix(yc,2.7,t);uv=vec2(x,yn-gapU(x));info=vec2(yn-edgeU(x),1.);return upperS(vec2(x,yn));}
@@ -689,7 +689,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   for(int i=0;i<2;i++){vec2 q=p*(1.9+float(i)*1.7)+21.+float(i)*7.,ic=floor(q);float on=step(.80,h21(ic));bl+=on*.20*exp(-pow(length(q-ic-.25-.5*h22(ic))/.085,2.));}
   // looped capillaries in the papillae show as a faint red stipple
   float dz=smoothstep(14.,5.,um)*smoothstep(.7,1.4,um)*(1.-mg.z*smoothstep(.95,.7,mg.y));if(dz>0.){vec2 q=p*112.,ic=floor(q);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g2=ic+vec2(i,j),r=h22(g2+2.);w+=(.3+.7*r.x)*exp(-dot(q-g2-.15-.7*r,q-g2-.15-.7*r)*26.);}bl+=dz*.13*w;}
-  bl+=pt.b*.34;mel+=pt.g*.10+min(pt.a,.42)*.42+max(pt.a-.42,0.)*.80;
+  bl+=pt.b*.28;mel+=pt.g*.10+min(pt.a,.42)*.15+max(pt.a-.42,0.)*.80;
   vec2 vv=vec2(vb(uv,0),vb(uv,1));bl+=vv.x*.46*(.22+.75*L);float vein=vv.y*.62*(.40+.60*L)+.17*L*smoothstep(.46,.74,fbm(p*3.7+50.))+.10*(1.-up)*smoothstep(.10,.34,dd)*smoothstep(.95,.40,dd)*smoothstep(.9,-.7,x);
   float oil=sat(.34+.95*(fbm(p*3.3+17.)-.42)+.25*(1.-L)*smoothstep(-.9,-1.8,x)+pt.g*.35+.22*(fbm(p*70.)-.5));
   mel+=(X.r-.5)*mix(.035,.13,smoothstep(3.,.6,um))*smoothstep(7.,2.6,um);oil=mix(oil,oil*(.45+.8*X.r),smoothstep(7.,2.6,um)*.7);
