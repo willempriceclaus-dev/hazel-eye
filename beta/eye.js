@@ -331,7 +331,7 @@ void main(){float th=(g.y-2.)*6.2831853,L=a.w*uEd[4].x,s1=a.y>0.?1.:-1.;S=a.y>0.
   float bb=q<0.?clamp((LR(a.y)+a.z+tk)/(RC+tk),0.,1.)*MB:MB+(1.-MB)*sat(tt),db=q<0.?.011:.010;vec2 u0,u1,u2,i0,i1,i2;skinP(S,x,bb,u0,i0);vec3 P1=skinP(S,x,bb+db,u1,i1)-R,P2=skinP(S,x,bb-db,u2,i2)-R,tb=normalize(P1-P2);tb=normalize(tb-Ns*dot(tb,Ns));vec3 tx=normalize(cross(tb,Ns));if(tx.x<0.)tx=-tx;
   float a1=dot(P1,tb),a2=dot(P2,tb),h1=dot(P1,Ns),h2=dot(P2,Ns),dn=max(dot(D,Ns),.30);vec3 O=C-D*dot(C-R,Ns)/dn; // where the axis passes through the skin
   Q=normalize(Q-D*dot(Q,D));vec3 Z=cross(D,Q),dir=cos(th)*Q+sin(th)*Z;
-  float w=.30*sin(th*2.+c.y*5.)+.18*sin(th*3.+c.y*11.)+.10*sin(th*7.+c.y*3.)+.05*sin(th*13.+c.y*8.),H=(.42+.30*fract(c.y*7.))*(1.+.45*w),u=g.x;vec2 p0=lipP(u,H),pA=lipP(min(u+.01,1.),H),pB=lipP(max(u-.01,0.),H);
+  float w=.30*sin(th*2.+c.y*5.)+.18*sin(th*3.+c.y*11.)+.10*sin(th*7.+c.y*3.)+.05*sin(th*13.+c.y*8.),H=(.42+.30*fract(c.y*7.))*(1.+.45*w)*mix(.42,.12,a.y>0.?smoothstep(.3,.9,uLid.z):0.),u=g.x;vec2 p0=lipP(u,H),pA=lipP(min(u+.01,1.),H),pB=lipP(max(u-.01,0.),H);
   p0.x+=.10*w*smoothstep(.25,.5,u)*smoothstep(.80,.6,u);
   vec3 f=dir*p0.x*rh;f-=D*dot(f,Ns)/dn;float al=dot(O+f-R,tb),ax=dot(O+f-R,tx),zz=h1*al*(al-a2)/(a1*(a1-a2))+h2*al*(al-a1)/(a2*(a2-a1)); // on the bent skin
   P=R+tb*al+tx*ax+Ns*(zz+.00002)+mix(Ns,D,smoothstep(.1,.5,u))*p0.y*rh;
@@ -840,7 +840,7 @@ void main(){vec3 V=normalize(uCam.xyz-P),t=normalize(T),N0=normalize(Nt),N=N0,W=
   float up=smoothstep(.034,.085,G.x);{float mz=smoothstep(3.,9.,uZm.y);c*=mix(mix(.62,.74,mz),1.,smoothstep(mix(.034,.031,mz),mix(.078,.039,mz),G.x))*mix(mix(.70,1.,up),1.,mz);}// it sinks into the skin over a few pixels instead of ending in a cap
   #if TA
   /* the averaged frames turn this dither into real see-through: the last stretch of the shaft lies under clear skin and shows less and less */
-  {float zz=smoothstep(3.5,9.,uZm.y),fd=mix(clamp(uZm.x*15.,.00002,.016),.030,zz);if((G.x-mix(.034,.026,zz))/fd+mix(.12,.0,zz)<ignT(gl_FragCoord.xy))discard;}
+  {float zz=smoothstep(3.5,9.,uZm.y),fd=mix(clamp(uZm.x*15.,.00002,.016),.013,zz);if((G.x-mix(.034,.0285,zz))/fd+mix(.12,.0,zz)<ignT(gl_FragCoord.xy))discard;}
   #else
   {float fd=clamp(uZm.x*15.,.00002,.016);if((G.x-mix(.034,.020,smoothstep(3.5,6.,uZm.y)))/fd+.12<ignT(gl_FragCoord.xy))discard;}
   #endif
