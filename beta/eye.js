@@ -94,9 +94,9 @@ float creaseK(float x){return smoothstep(-1.62,-1.05,x)*smoothstep(1.62,1.0,x);}
 float faceZ(vec2 p){
   float b=0.;
   {float dy=p.y-cantY(p.x)+(p.x>0.?.10:.02)*max(abs(p.x+.2)-1.27,0.);b-=(.030*smoothstep(XM+.02,XM-.03,p.x)*smoothstep(XM-.26,XM-.04,p.x)+.034*smoothstep(XL-.03,XL+.03,p.x)*smoothstep(XL+.36,XL+.05,p.x))*exp(-dy*dy/(.0011+.012*max(abs(p.x+.2)-1.27,0.)));} // past each corner the two lids meet in a soft crease that fades out
-  b+=.80*smoothstep(-1.20,-2.9,p.x);
-  b-=.55*smoothstep(.85,2.9,p.x);
-  b+=.80*smoothstep(.60,1.70,p.y)*(1.-.35*smoothstep(.6,2.2,p.x));
+  b+=.60*smoothstep(-.95,-3.2,p.x);
+  b-=.50*smoothstep(.70,3.1,p.x);
+  b+=.62*smoothstep(.55,1.95,p.y)*(1.-.35*smoothstep(.6,2.2,p.x));
   b+=.22*smoothstep(-.75,-1.8,p.y);
   b-=.05*exp(-pow((p.y+.72-.28*p.x)/.16,2.))*smoothstep(.1,-1.1,p.x)*smoothstep(-2.1,-1.3,p.x);
   b*=FB;
@@ -716,6 +716,11 @@ vec4 soft9(vec2 u){vec2 s=vec2(textureSize(tWet,0)),p=u*s-.5,b=floor(p+.5),f=p-b
 float twig(vec2 p,float w){float e=.02;vec2 q=p+.55*vec2(vn(p*2.3+5.),vn(p*2.3+41.));float a=vn(q),l=length(vec2(vn(q+vec2(e,0.))-a,vn(q+vec2(0.,e))-a))/e;return smoothstep(w,w*.25,abs(a-.5)/max(l,.35));} // thin lines of even width
 uniform sampler2D tMir,tOn;uniform vec4 uDm;in vec3 P,N,Tg;in vec2 U;in vec2 I;in float Cn;flat in int S;layout(location=0) out vec4 o;layout(location=1) out vec4 dO;
 #define I max(I,0.)
+/* the outermost layer of skin is a mosaic of small flat plates, 0.1 to 0.2 mm across, between fine furrows. Each is tipped its own way: those that happen to
+   face the window throw it back almost whole, their neighbours throw back nothing. xy: tilt, z: a number of its own, w: distance from its edge */
+vec4 plates(vec2 u){vec2 p=u*vec2(76.,88.);p+=.9*(vec2(vn(u*23.+3.),vn(u*23.+47.))-.5)+.42*(vec2(vn(u*61.+5.),vn(u*61.+29.))-.5);vec2 i=floor(p),f=p-i,id=i;float A=9.,B=9.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),d=g+.06+.88*h22(i+g)-f;float l=dot(d,d);if(l<A){B=A;A=l;id=i+g;}else if(l<B)B=l;}
+  vec2 t=h22(id+71.)*2.-1.;return vec4(t,h21(id+9.),sqrt(B)-sqrt(A));}
 void main(){ // I: at the rim of a sliver of a triangle the card reads this from outside the triangle, and below zero the falloffs further down would run away
   vec4 n,m,rf;vec2 dx=dFdx(U)/DU,dy=dFdy(U)/DU;maps(U,dx,dy,n,m,rf);
   // a closing lid shows skin that was tucked away: near the fold, carry on with the map of the skin above it, so no seam appears
@@ -771,20 +776,20 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   if(S!=1)ao*=1.-.80*smoothstep(.80,1.,uLid.z)*exp(-I.x/.0085)*smoothstep(.0,.03,thick(P.x)); // shut: one fine dark line where the lids meet
  ao*=1.-.22*exp(-pow(length((P.xy-vec2(-1.46,-.12))*vec2(1.,1.6))/.10,2.));
   // the big shapes: the hollow under the brow, the side of the nose, the turn of the face
-  ao*=(1.-.28*smoothstep(.05,.75,P.y-yc)*step(0.,P.y-yc))*(1.-.17*smoothstep(-1.15,-2.1,P.x))*(1.-.20*smoothstep(1.2,2.3,P.x))*(1.-.10*smoothstep(-.75,-1.6,P.y));
+  ao*=(1.-.16*smoothstep(.05,.95,P.y-yc)*step(0.,P.y-yc))*(1.-.08*smoothstep(-1.15,-2.4,P.x))*(1.-.10*smoothstep(1.2,2.6,P.x));
   if(S!=2)ao*=1.-.13*smoothstep(.3,1.,uLid.z)*smoothstep(1.5,.6,length(P.xy));
   // where the fold hangs over the plate it is dark, and its lip turns away from the light
   float pf=1.,fv=1.,fw=1.;if(S!=2&&k>.01&&abs(dc)<.12){fv=(.42+.90*vn(vec2(P.x*4.3,51.)))*(.72+.56*vn(vec2(P.x*29.,53.)));fw=.55+.9*vn(vec2(P.x*7.9,57.));}if(S==0)pf=(1.-.46*k*fv*exp(min(dc,0.)/(.020*fw+.004)))*(1.-.42*k*exp(min(dc,0.)/.095));if(S==1){float ec=max(I.x-(yc-edgeU(P.x)),0.);float d2=ec-.050-.045*vn(vec2(P.x*2.7,61.)),k2=k*smoothstep(.46,.70,vn(vec2(P.x*2.3,67.)));pf=(1.-k*(.44*fv*exp(-ec/(.015*fw+.003))+.42*smoothstep(.15,-.65,Ng.y)*exp(-ec/.10)))*(1.-.24*k*exp(-ec/.30))*(1.-k2*(.26*exp(-d2*d2/.00006)+.10*exp(-abs(d2)/.022)));}
   if(S==2&&abs(I.x-.335)<.24){float lc=I.x-lowC(P.x),lk=lowK(P.x);pf=1.-lk*(.17*exp(-lc*lc/(lc>0.?.00018:.0012))+.09*exp(-lc*lc/.009));}ps*=pf;
   ao*=1.-.62*pun;
   float cav=mix(n.z,.62,mar*(1.-dp)),cao=mix(1.,smoothstep(-.12,.74,cav),.80);
-  vec3 L=uKey.xyz,K=uKeyC.rgb*uKey.w;float sh=shadowK(P,Ng);sh=mix(sh,1.,.12*k*fold);float pool=exp(-dot(P.xy-vec2(-.35,.12),P.xy-vec2(-.35,.12))*.085);K*=pool;
+  vec3 L=uKey.xyz,K=uKeyC.rgb*uKey.w;float sh=shadowK(P,Ng);sh=mix(sh,1.,.12*k*fold);float pool=exp(-dot(P.xy-vec2(-.35,.12),P.xy-vec2(-.35,.12))*.030);K*=pool;
   vec3 cl=uCur.xyz-P;float d2=dot(cl,cl);cl/=sqrt(d2);float at=uCur.w/(d2+.12),sc=shadowC(P,Ng);vec3 C=uCurC.rgb*at;
   if(uZm.y>1.7){float vw=uZm.x*uRes.x,D=clamp(vw*.022,.00006,.0034);vec2 ai=rf.w<0.?vec2(0):uW[abs(rf.w-wL(uWb.x))<.5?1:0].zw;
     vec2 l1=vec2(dot(L,T),dot(L,B))/max(dot(L,Ng),.22),l2=vec2(dot(cl,T),dot(cl,B))/max(dot(cl,Ng),.22);float on=smoothstep(1.7,3.,uZm.y);sh*=mix(1.,relief(rf,ai,l1,D),on*.88*(1.-.45*smoothstep(14.,70.,uZm.y)));sc*=mix(1.,relief(rf,ai,l2,D),on*.80*(1.-.45*smoothstep(14.,70.,uZm.y)));}
   // the window is wide, so its light wraps a little even before scattering
-  vec3 Nm=normalize(Nd+vec3(Ng.xy*.46*(1.-rm)*(1.-.7*dp),0.));float wr=mix(.12,.0,dp),dk=max(dot(Nm,L)*(1.-wr)+wr,0.),dcu=max(dot(Nm,cl),0.);K*=mix(1.,.80,dp);
-  vec3 am=mix(vec3(.128,.140,.150),vec3(.134,.155,.174),Nd.y*.5+.5)*1.12+vec3(.028,.026,.024)*max(Nd.x,0.)+vec3(.092,.082,.077)*max(-Nm.y,0.)*(S==2?1.:.4); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
+  vec3 Nm=normalize(Nd+vec3(Ng.xy*.46*(1.-rm)*(1.-.7*dp),0.));float wr=mix(.34,.0,dp),dk=max(dot(Nm,L)*(1.-wr)+wr,0.),dcu=max(dot(Nm,cl),0.);K*=mix(.80,.80,dp);
+  vec3 am=mix(vec3(.222,.216,.214),vec3(.226,.226,.230),Nd.y*.5+.5)+vec3(.028,.026,.024)*max(Nd.x,0.)+vec3(.092,.082,.077)*max(-Nm.y,0.)*(S==2?1.:.4); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
   vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
@@ -795,10 +800,15 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   float f1=.028+.972*pow(1.-nv,5.)*mix(.22,.9,wet),so=mix(cao*cao,1.,wet)*ao,win=mix(.16,1.,sh);
   vec3 sp=(env(R,mix(1.5,6.6,sqrt(r1)))*mix(.13+.40*oil*oil,1.0,wet)+env(R,mix(2.,7.4,sqrt(r2)))*.22)*f1*(uKey.w/2.6)*win*so*pool;
   sp*=mix((S==2?.50:.64)*vec3(1.,.965,.93)*(.55+.90*smoothstep(.25,.75,.6*vn(U*vec2(150.,190.))+.4*vn(U*vec2(41.,53.)))),vec3(1.),max(wet,rm)); /* dry skin is matt between its fine oily spots */
-  sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45);
+  float dr=(1.-wet)*(1.-rm)*(1.-wf)*(1.-.7*max(shad,ink));sp*=mix(1.,.20,dr);
+  if(dr>.01){ /* where skin is oilier: the inner cheek, beside the nose, over the brow, the lid itself, between the lower lash roots; never evenly */
+    vec2 z1=(P.xy-vec2(-.75,-1.02))*vec2(.95,1.9),z2=(P.xy-vec2(-1.45,-.30))*vec2(2.2,1.7),z3=(P.xy-vec2(-.55,.92))*vec2(.9,2.2);float zo=.24+.95*exp(-dot(z1,z1))+.75*exp(-dot(z2,z2))+.80*exp(-dot(z3,z3))+(S==0?.70:0.)+(S==2?.75*smoothstep(.22,.09,I.x):0.);
+    zo*=(.25+1.15*smoothstep(.34,.66,fbm(U*4.3+11.)))*(1.-.6*sat(uEd[0].x));
+    vec4 pl=plates(U);vec2 tl=pl.xy*.36+sl*1.3;vec3 nf=normalize(Ng-(T*tl.x+B*tl.y)),Rf=reflect(-V,nf);float ff=.034+.5*pow(1.-max(dot(nf,V),0.),5.),mk=smoothstep(.05,.20,pl.w)*smoothstep(-.1,.5,cav)*(.45+.85*pl.z);
+    vec3 fw_=max(env(Rf,2.4)*(uKey.w/2.6)-.9,0.)*win*pool+K*sh*C*0.;vec3 cf=C*sc*pow(sat(dot(nf,normalize(cl+V))),420.)*5.;
+    sp+=(fw_*vec3(1.,.985,1.02)+cf)*ff*mk*zo*so*dr*1.5;}
+  sp+=C*sc*so*(spec(Nd,V,cl,r1,.028)*(.35+.6*oil)+spec(Nd,V,cl,r2,.028)*.45)*mix(1.,.35,dr);
   if(uEd[3].z>0.&&shad>.01){vec2 gq=U*(uZm.y>2.5?1500.:700.),gi=floor(gq);vec2 gh=h22(gi+5.);vec3 gn=normalize(Nd+vec3(gh-.5,0.)*1.1);float gg=pow(sat(dot(gn,normalize(L+V))),260.)*step(.55,h21(gi+77.));sp+=uEd[3].z*shad*(uEd[1].rgb*1.4+.25)*(gg*30.*K*sh*mix(smoothstep(2.6,1.2,uZm.y)*.5+.5,1.,.5)+.030*K*sh*pow(sat(dot(Nd,normalize(L+V))),7.));} // shimmer: tiny plates lying every which way
-  // the flat tops of the skin's relief are tiny mirrors: a few face the window at any moment and sparkle
-  {vec2 s2=sl*2.6;vec3 ng=normalize(Ng-(T*s2.x+B*s2.y));vec3 hv=normalize(L+V);float gle=pow(sat(dot(ng,hv)),mix(80.,360.,smoothstep(1.,6.,uZm.y))),lob=pow(sat(dot(Ng,hv)),7.);if(gle>.002)gle=gle*(.35+1.9*lob)*(.65+.75*smoothstep(.25,.80,vn(U*vec2(9.,13.)+4.)));gle+=.24*lob*pow(sat(dot(ng,hv)),700.);gle*=.10+.90*smoothstep(.45,.92,nv);sp+=K*sh*(gle*(.20+.62*oil)*(1.-.74*sat(uEd[0].x))*(S==2?.72:.9)+(.009+.020*oil)*pow(sat(dot(Ng,hv)),16.)*(1.-.75*smoothstep(4.,12.,uZm.y)))*(1.-.8*rm)*(1.-wf)*(1.-.7*max(shad,ink))*(1.-dp)*so*.55;}
   if(uRu2.x>0.){vec2 rq=(P.xy-uRub.xy-uRub.zw)*vec2(1.,1.2);sp*=1.-.88*sat(uRu2.x)*exp(-dot(rq,rq)/.085);} /* a pressed dish of skin would throw the whole window back as one white spot; the finger is in the way of that light */
   // the wet rim faces the other lid, so that is what it mirrors, not the open room
   if(rm>.01){vec3 md=normalize(P+R*.42-mat3(uEye)*vec3(0,0,1.10));vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;float oc=max(abs(m2.x),abs(m2.y))<1.?textureLod(tMir,.5+.5*m2,3.).a:0.;sp*=mix(1.,mix(1.,.12,oc)*mix(1.,.30,smoothstep(.15,.75,R.y)),rm*(1.-wf))*mix(1.,mix(.05,1.,smoothstep(.06,.70,gap))*mix(1.,.30+.70*smoothstep(.35,.62,.6*vn(vec2(U.x*8.,3.+float(S)))+.4*vn(vec2(U.x*33.,9.))),S==2?1.:.5),rm)*mix(vec3(1.),vec3(1.,.95,.89),rm);}
