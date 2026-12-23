@@ -2151,8 +2151,8 @@ function shed1(){const o=LO;blink({force:true,close:.07,hold:.06,open:.22,then:(
 function driftLash(dt){const o=LO;if(!o.on)return;
   if(!o.over){ // half of every eye movement is passed on through the film
     o.x+=(S.yaw-o.gx)*.42;o.y+=(S.pit-o.gy)*.42;const top=eUJ(o.x)-.020,bot=edJ(o.x)+.030,closing=S.blink>o.b;
-    if(o.y>top){const d=o.y-top;o.y=top;o.x-=d*.10;o.a+=d*.55*sin(o.a*2+o.k);o.s=.35+.6*random();}else if(!closing&&o.s>0&&S.blink>.02){const up=min(max(top-o.y,0),dt*7)*o.s*(1-.85*o.w);o.y+=up;o.x-=up*.05;o.s=max(0,o.s-up*1.1);}
-    const wet=ss(2.8,5.2,CR.pool)*(CR.act>0?1:0);o.w=kd(o.w,wet,dt,.5);o.y-=dt*(.004+.34*o.w);o.x-=dt*.0012; // it sinks slowly, and is carried toward the nose
+    if(o.y>top){const d=o.y-top;o.y=top;o.x-=d*.10;o.a+=d*.55*sin(o.a*2+o.k);o.s=(.30+.55*random())*(1-.92*o.w);}else if(!closing&&o.s>0&&S.blink>.02){const up=min(max(top-o.y,0),dt*7)*o.s*(1-.85*o.w);o.y+=up;o.x-=up*.05;o.s=max(0,o.s-up*1.1);}
+    const wet=CR.act>0?max(ss(2,4.6,CR.pool),.9*ss(.05,.35,CR.I)):0;o.w=kd(o.w,wet,dt,.5);o.y-=dt*(.004+.34*o.w);o.x-=dt*.0012; // it sinks slowly, and is carried toward the nose
     if(o.w>.35){let to=-.35;for(const e of [...CR.em.map(e=>e.x),...CR.spots])if(abs(e-o.x)<abs(to-o.x))to=e;o.x+=clamp((to-o.x)*4,-1,1)*dt*.34*o.w;o.a+=sin(S.t*1.3+o.k)*dt*.25;if(o.y<bot+.05&&abs(to-o.x)<.22&&(CR.em.length||CR.I>.2)&&S.blink<.3)o.over=.001;}
     if(o.x<-1.02){o.x=-1.02;o.y=kd(o.y,cantY(o.x),dt,.8);}o.y=max(o.y,bot);if(S.blink<.5)o.y=min(o.y,max(top,bot));
     S.irr=min(.42,S.irr+dt*.018);
