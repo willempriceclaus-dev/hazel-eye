@@ -131,6 +131,8 @@ void lashRoot(float x,float s,float row,out vec3 P,out vec3 N,out vec3 B,out vec
   N=normalize(vec3(P.x*.75,P.y,max(P.z,.25)));N=normalize(N-T*dot(N,T));
   B=normalize(cross(N,T));B*=s*sign(B.y+1e-4);
 }
+// the edge of water on skin is never smooth: it catches on every pore and fold
+vec2 wob(vec2 p){return .040*vec2(vn(p*6.3+3.)-.5,vn(p*6.3+41.)-.5)+.020*vec2(vn(p*15.)-.5,vn(p*15.+17.)-.5)+.009*vec2(vn(p*37.+5.)-.5,vn(p*37.+29.)-.5)+.0032*vec2(vn(p*97.)-.5,vn(p*97.+9.)-.5);}
 `;
 const LIGHT=`uniform sampler2DShadow tSK,tSC;uniform sampler2D tSKd,tSCd;uniform sampler2D tEnv;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -607,7 +609,9 @@ const SKINMAP=`uniform sampler2D tN,tA;uniform sampler2DArray tWN,tWA;
 float wF(float a){return max(abs(a)-1.,0.);}float wL(float a){return a<0.?1.:0.;}
 void maps(vec2 U,vec2 dx,vec2 dy,out vec4 n,out vec4 m,out vec4 rf){vec2 q0=(U-uW[0].xy)*uW[0].zw,q1=(U-uW[1].xy)*uW[1].zw;float f0=uWa.x*wIn(q0),f1=wF(uWb.x)*wIn(q1),l1=wL(uWb.x);
   n=vec4(0);m=vec4(0);rf=vec4(0.,0.,0.,-1.);
-  if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;}
+  if(f0<1.&&f1<1.){n=textureGrad(tN,.5+U/DU,dx,dy);m=textureGrad(tA,.5+U/DU,dx,dy);n.w=0.;
+    float ex=abs(U.x)-DU*.5+.20;if(ex>0.){vec2 u2=.5+(U-vec2(sign(U.x)*.45,U.y>0.?.55:-.55))/DU;ex=smoothstep(0.,.15,ex);n=mix(n,textureGrad(tN,u2,dx,dy),ex);m=mix(m,textureGrad(tA,u2,dx,dy),ex);n.w=0.;}} // past the edge of the map the skin carries on with a piece from elsewhere
+
   if(f0>0.&&f1<1.){n=mix(n,textureLod(tWN,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);m=mix(m,textureLod(tWA,vec3((.5+.5*q0)*uWc.x,1.-l1),0.),f0);rf=vec4(q0,1./uW[0].z,1.-l1);}
   if(f1>0.){n=mix(n,textureLod(tWN,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);m=mix(m,textureLod(tWA,vec3((.5+.5*q1)*uWd.x,l1),0.),f1);if(f1>.5||f0<=0.)rf=vec4(q1,1./uW[1].z,l1);}}
 // small-scale shadows: walk toward the light over the relief itself
@@ -625,7 +629,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   vec2 sl=n.xy*mix(1.,.55,mar);
   // tear duct opening: 0.3 mm across, pale rim, dark inside
   float pun=0.,pr=0.;if(S!=1&&has>0.){vec2 q=vec2((P.x-(S==0?PU:PL))/.0135,(I.y-.50)/.092);q.x*=1.+.12*sin(q.y*2.);float r=length(q);if(r<4.){pun=smoothstep(1.05,.62,r);pr=exp(-pow((r-1.45)/.55,2.));sl+=q/max(r,.2)*(.70*exp(-pow((r-1.0)/.34,2.))-.22*exp(-pow((r-1.9)/.50,2.)));}}
-  float wf=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.){vec2 wj=.052*vec2(vn(P.xy*7.)-.5,vn(P.xy*7.+9.)-.5)+.020*vec2(vn(P.xy*23.)-.5,vn(P.xy*23.+9.)-.5)+.007*vec2(vn(P.xy*71.)-.5,vn(P.xy*71.+9.)-.5);float f=max(textureLod(tWet,wu+wj/uDm.zw,0.).z,step(.0008,textureLod(tWet,wu,0.).x));wf=smoothstep(.02,.42,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
+  float wf=0.;if(uBv.w>.5){vec2 wu=(P.xy-uDm.xy)/uDm.zw;if(min(wu.x,wu.y)>0.&&max(wu.x,wu.y)<1.){vec2 wj=wob(P.xy);float f=max(textureLod(tWet,wu+wj/uDm.zw,0.).z,step(.0008,textureLod(tWet,wu+wj/uDm.zw,0.).x));wf=smoothstep(.02,.42,f+.30*(vn(P.xy*70.)-.5)*step(.01,f)-.10*(1.-f));wet=max(wet,.90*wf);}}
   sl*=1.-.42*wf*(1.-mar);vec3 Nd=normalize(Ng-(T*sl.x+B*sl.y));
   float e=I.x,hot=uPup.y,dp=uZm.z;
   // chromophores
@@ -1012,7 +1016,9 @@ void main(){vec2 s=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCamR.xyz*uCamR.w*s.x+uCa
 // ---------- water ----------
 // One layer of water with real thickness over everything the front view can see: eye, lid rims, corner, cheek. Lengths are in scene units (12 mm), time in seconds.
 // The surface always settles toward the shape surface tension and gravity allow; its edge only moves when it stands steeper than it can hold, and only draws back when it lies too flat.
-const TWAT=`uniform highp sampler2D tH,tB,tU,tL,tD;uniform vec4 uDm,uWk;uniform float uDt,uTm; // domain: corner, size
+const TWAT=`uniform highp sampler2D tH,tB,tU,tL,tD;uniform vec4 uDm,uWk;uniform float uDt,uTm,uHl; // domain: corner, size
+// between the lid and the cheek a thin film passes next to nothing, so the pool is not drawn down the trail nor the drop drawn back up
+float valve(vec2 p,float id,float h){return id>.5&&id<1.5?mix(.06,1.,max(smoothstep(.12,.20,edgeL(p.x)-p.y),smoothstep(.014,.042,h))):1.;}
 float mob(float h){return smoothstep(.0,.014,h)*.985+.015;} // a film a few microns thick hardly flows
 const float LC2=.0317,GG=817.,ST=25.9; // capillary length squared, gravity, surface tension over density
 ivec2 sz_(){return textureSize(tH,0);}
@@ -1021,7 +1027,7 @@ vec2 wp(ivec2 c){return uDm.xy+(vec2(c)+.5)/vec2(sz_())*uDm.zw;}
 bool skin_(float id){return id>.5&&id<1.5||id>4.5;}
 // how steep the water's edge can stand here before it creeps forward (slope at the rim of the drop); pores, creases and oil make it patchy
 float grip(vec2 p){return .98+.50*vn(p*vec2(21.,17.)+3.)+.30*(vn(p*61.+9.)-.5)+.22*(vn(p*140.)-.5);}
-float slopeA(vec2 p,float id,float film){float w=sat(film*2.);if(id<1.5&&id>.5||id>4.5){float g=grip(p),l=edgeL(p.x)-.056-p.y;if(id<1.5&&l<.045){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.055;wk=max(wk,exp(-e*e));}g*=1.+uWk.w*(1.-wk)*(.55+.75*vn(vec2(p.x*4.2+3.,uTm*.13)))*(1.-w);g*=1.+1.6*smoothstep(-1.22,-1.38,p.x)*(1.-w);}return mix(2.25*g,.34,w);}return id>3.5?2.2:id>2.5?.62:.34;}
+float slopeA(vec2 p,float id,float film){float w=sat(film*2.);if(id<1.5&&id>.5||id>4.5){float g=grip(p),l=edgeL(p.x)-.056-p.y;if(id<1.5&&l<.045){float wk=0.;for(int i=0;i<3;i++){float e=(p.x-uWk[i])/.055;wk=max(wk,exp(-e*e));}g*=1.+uWk.w*(1.-wk)*(.55+.75*vn(vec2(p.x*4.2+3.,uTm*.13)))*(1.-w);g*=mix(1.,.72,wk);g*=1.+1.6*smoothstep(-1.22,-1.38,p.x)*(1.-w);}return mix(2.4*g,.34,w);}return id>3.5?2.2:id>2.5?.62:.34;}
 float slopeR(vec2 p,float id){return id<1.5&&id>.5||id>4.5?.73*(.7+.5*vn(p*33.+5.)):.0;}
 `;
 // only the parts of the grid that hold water are worked on, in squares of 16 cells
@@ -1051,9 +1057,9 @@ const FS_TVEL=TWAT+`uniform highp sampler2D tA,tA2;out vec4 o;void main(){ivec2 
   // what the edge can hold against the weight, per unit of mass (Furmidge)
   float hold=.246*ST*.68*a.z/max(a.y,1e-6);vec2 f=GG*gt;
   f.x+=GG*(.62*(vn(p*vec2(3.1,6.3)+7.)-.5)+.34*(vn(p*vec2(5.,13.)+2.)-.5)); // the skin is never even, so it wanders
-  hold*=.72+.62*vn(p*vec2(5.,9.)+11.);
+  hold*=(.72+.62*vn(p*vec2(5.,9.)+11.))*uHl;
   float s=length(U),fm=length(f);vec2 dir=s>.02?U/s:f/max(fm,1e-3);float hk=s>.02?hold*.74:hold;
-  float c_=640.*pow(.067/clamp(hm,.012,.13),1.05)*mix(1.,.45,sat(a.w/a.x*1.5));
+  float c_=760.*pow(.067/clamp(hm,.012,.13),1.05)*mix(1.,.45,sat(a.w/a.x*1.5));
   if(s<=.02&&fm<hk)U=vec2(0);else{vec2 n=(U+uDt*(f-dir*hk))/(1.+uDt*c_);if(dot(n,dir)<0.&&fm<hold)n=vec2(0);U=n;float mx=mix(2.3,7.,smoothstep(.30,.10,la*.03));U*=min(1.,mx/max(length(U),1e-3));}
   o=vec4(U,a.y/a.x,la);}`;
 // how far each bit of water goes this step, in cells: x sideways, y down
@@ -1067,6 +1073,7 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 s=H(c),b=Bs(c);o=vec4(0);if(s.x<
   dn=clamp(dn,0.,8.);sd=clamp(sd,-1.6,1.6);
   if(!skin_(b.w))for(int k=1;k<=9;k++){if(float(k)>dn+1.)break;if(H(c-ivec2(0,k)).x<=0.&&c.y-k>=4){dn=min(dn,float(k)-1.);break;}}
   int e=sd>0.?1:-1;if(!skin_(b.w))for(int k=1;k<=2;k++)if(H(c+ivec2(e*k,0)).x<=0.){sd=float(e)*min(abs(sd),float(k)-1.);break;}
+  if(skin_(b.w)){float h=s.x,f=min(14000.*h*h*smoothstep(.016,.007,h),.45)*uDt/d*(b.w<4.5?smoothstep(.14,.24,edgeL(wp(c).x)-wp(c).y):1.);for(int k=1;k<=6;k++){if(float(k)>f+1.)break;if(H(c-ivec2(0,k)).x<=0.){f=min(f,float(k)-1.);break;}}dn=min(dn+f,8.);} // a film drains under its own weight, the thicker the faster, and feeds the drop below
   o=vec4(sd,dn,0.,0.);}`;
 const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[8],uDab[8];uniform vec4 uEv;uniform highp sampler2D tS0,tS1;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=sz_();vec4 h=H(c);float a=0.,v=0.;
   if(uK==0){for(int k=0;k<=9;k++){ivec2 n=c+ivec2(0,k);if(n.y>=s.y)break;float w=max(1.-abs(float(k)-texelFetch(tM,n,0).y),0.);if(w>0.){vec4 q=H(n);a+=q.x*w;v+=q.y*q.x*w;}}}
@@ -1084,12 +1091,12 @@ const FS_TMOV=TWAT+`uniform highp sampler2D tM;uniform int uK;uniform vec4 uSrc[
 // ---- settling
 const LAP=`float lap(ivec2 c,float z,float d){float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;ivec2 n=c+ivec2(x,y);vec4 B4=Bs(n);float b=B4.x,q=H(n).x,zn=b+max(q,0.);if(B4.w>3.5&&q<=0.)zn=z;zn=clamp(zn,z-d*6.,z+d*(q>0.?6.:1.3));s+=(x==0||y==0?4.:1.)*(zn-z);}return s/6.;}
 `;
-const FS_TLAM=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy)*uK;float d=uDm.z/float(sz_().x),m=0.,f=0.;for(int y=0;y<uK;y++)for(int x=0;x<uK;x++){ivec2 i=c+ivec2(x,y);float h=H(i).x;if(h<=0.)continue;float M=mob(max(h,.7*max(max(H(i+ivec2(1,0)).x,H(i-ivec2(1,0)).x),max(H(i+ivec2(0,1)).x,H(i-ivec2(0,1)).x))));m+=M;f+=M*clamp(lap(i,Bs(i).x+h,d)-d*d*wp(i).y/LC2,max(-h*2.5,-d*3.),d*3.);}o=vec4(m,f,0.,0.)/float(uK*uK);}`;
+const FS_TLAM=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy)*uK;float d=uDm.z/float(sz_().x),m=0.,f=0.;for(int y=0;y<uK;y++)for(int x=0;x<uK;x++){ivec2 i=c+ivec2(x,y);float h=H(i).x;if(h<=0.)continue;float M=mob(max(h,.7*max(max(H(i+ivec2(1,0)).x,H(i-ivec2(1,0)).x),max(H(i+ivec2(0,1)).x,H(i-ivec2(0,1)).x))));M*=valve(wp(i),Bs(i).w,h);m+=M;f+=M*clamp(lap(i,Bs(i).x+h,d)-d*d*wp(i).y/LC2,max(-h*2.5,-d*3.),d*3.);}o=vec4(m,f,0.,0.)/float(uK*uK);}`;
 const FS_TLB=`uniform highp sampler2D tA;uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy),s=textureSize(tA,0)-1;vec4 q=texelFetch(tA,c,0);float a=0.,w=0.;for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){float g=exp(-float(x*x+y*y)/5.5);a+=g*(uK==0?texelFetch(tA,clamp(c+ivec2(x,y),ivec2(0),s),0).x:texelFetch(tA,clamp(c+ivec2(x,y),ivec2(0),s),0).y);w+=g;}a/=w;o=uK==0?vec4(q.x,a>1e-4?q.y/a:0.,0.,0.):vec4(-a);}`;
 const FS_TREL=TWAT+LAP+`uniform int uK;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 s=H(c),b=Bs(c);vec2 p=wp(c);float d=uDm.z/float(sz_().x),z=b.x+max(s.x,0.),id=b.w;
   float up=-9.,nw=0.,hi=0.,h4=0.;for(int k=0;k<8;k++){ivec2 q=ivec2(k<3?-1:k<5?0:1,k==0||k==3||k==5?-1:k==1||k==6?0:1);float l=q.x!=0&&q.y!=0?1.4142:1.;vec4 n=H(c+q);if(n.x>0.){nw+=1.;up=max(up,(Bs(c+q).x+n.x-b.x)/(d*l));hi=max(hi,n.x/l);if(l<1.1)h4=max(h4,n.x);}}
   if(s.x<=0.){s.y=0.;s.x=0.;s.w=0.;if(uK==0&&nw>1.&&up>slopeA(p,id,s.z)*(nw>3.?.8:nw<2.5?1.25:1.))s.x=.03*d;o=s;return;}
-  float f=mob(max(s.x,.7*h4))*(clamp(lap(c,z,d)-d*d*p.y/LC2,max(-s.x*2.5,-d*3.),d*3.)+texture(tL,(vec2(c)+.5)/vec2(sz_())).x);
+  float f=valve(p,id,s.x)*mob(max(s.x,.7*h4))*(clamp(lap(c,z,d)-d*d*p.y/LC2,max(-s.x*2.5,-d*3.),d*3.)+texture(tL,(vec2(c)+.5)/vec2(sz_())).x);
   s.y=clamp(s.y*.80+.21*f,max(-d*1.8,-s.x*.8),d*1.8);s.x+=s.y;
   if(nw<7.5&&skin_(id)){if(hi/d<slopeR(p,id)*.55&&s.x<.10*d){s.x=0.;s.y=0.;s.z=1.;}else s.x=max(s.x,.004*d);} // held at the edge until it lies too flat
   if(!skin_(id)&&s.x<(nw<7.5?(id>2.5&&id<3.5?.00045:.0004):.0004)){s.x=0.;s.y=0.;}s.x=min(s.x,.30);s.w=s.x>0.?mob(s.x):0.;o=s;}`;
@@ -1127,14 +1134,14 @@ float frD(float c,float n){float g=sqrt(max(n*n-1.+c*c,0.)),a=(g-c)/(g+c),b=(c*(
 const FS_WATER=WATER+`in vec2 v;out vec4 o;
 void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCamR.xyz*uCamR.w*q.x+uCamU.xyz*uCamU.w*q.y),ro=uCam.xyz;float zb=s.a+uCamF.w;o=s;
   vec3 p=ro+rd*((zb-ro.z)/rd.z);vec2 u=dom(p.xy);if(min(u.x,u.y)<.002||max(u.x,u.y)>.998)return;if(textureLod(tOn,u,0.).r<.5)return;
-  float ca=textureLod(tCa,u,0.).r;float near=textureLod(tH,u,0.).x;
+  float ca=textureLod(tCa,u+wob(p.xy)/uDm.zw*step(textureLod(tZ,u,0.).z,.5),0.).r;float near=textureLod(tH,u,0.).x;
   float d=uDm.z/float(textureSize(tH,0).x);
   // light gathered or taken away by water close by falls on dry skin too
   vec3 key=vec3(.34,.44,.47);vec3 base=s.rgb*mix(vec3(1.),vec3(ca),key*uEn.x);
-  vec4 Z=bi(tZ,u);if(near<=1e-6&&Z.z<.01){o=vec4(base,s.a);return;}
+  vec4 Z=bi(tZ,u);vec2 wj=wob(p.xy)/uDm.zw*(1.-smoothstep(.0,.5,Z.z))*smoothstep(.25,.0,max(Z.y-.3,0.));u+=wj;Z=bi(tZ,u);near=max(near,Z.w);if(near<=1e-6&&Z.z<.01){o=vec4(base,s.a);return;}
   if(zb>max(textureLod(tB,u,0.).x+near,refz(p.xy)+Z.x*Z.z)+.014){o=s;return;} // a lash in front of the water
   // walk along the ray to the surface itself
-  float hz=0.;for(int i=0;i<2;i++){float rz=refz(p.xy),dz0=min(rz-zb,0.);hz=mix(Z.w,dz0*smoothstep(.003,.012,-dz0)+Z.x,Z.z);p=ro+rd*((mix(zb+max(hz,0.),max(rz+Z.x,zb),Z.z)-ro.z)/rd.z);u=dom(p.xy);Z=bi(tZ,u);}
+  float hz=0.;for(int i=0;i<2;i++){float rz=refz(p.xy),dz0=min(rz-zb,0.);hz=mix(Z.w,dz0*smoothstep(.003,.012,-dz0)+Z.x,Z.z);p=ro+rd*((mix(zb+max(hz,0.),max(rz+Z.x,zb),Z.z)-ro.z)/rd.z);u=dom(p.xy)+wj;Z=bi(tZ,u);}
   float px=uZm.x,wt=smoothstep(.25,.8,Z.y);
   // skin has relief of its own: the water lies in its furrows and stops at its ridges, which is what makes the outline crisp and uneven
   float re=.0011*(vn(p.xy*83.)-.5)+.0008*(vn(p.xy*190.+5.)-.5)+.00040*(vn(p.xy*520.)-.5)*smoothstep(60.,12.,px*12000.)+.00018*(vn(p.xy*1500.)-.5)*smoothstep(18.,4.,px*12000.);
@@ -1148,10 +1155,10 @@ void main(){vec4 s=texture(tS,v);vec2 q=v*2.-1.;vec3 rd=normalize(uCamF.xyz+uCam
   g+=.022*uEn.y*vec2(vn(p.xy*31.+uCam.w*2.1)-.5,vn(p.xy*31.+40.-uCam.w*1.7)-.5);
   vec3 N=normalize(vec3(-g,1.)),V=-rd;float nv=max(dot(N,V),.001),F=frD(nv,1.337);
   // refraction: down through the water to the skin and back to the finished picture there
-  vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
+  vec3 T=refract(rd,N,1./1.337);T.z=min(T.z,-.12);float dz=max(he,0.);vec3 a=p+T/-T.z*dz;{float hb=mix(bi(tZ,dom(a.xy)+wj).w,dz,wt);a=p+T/-T.z*mix(dz,(dz+max(hb,0.))*.5,.5);}
   vec2 uv=clamp(scr(a),vec2(.001),vec2(.999));{float zl=p.z+.014-uCamF.w;for(int i=1;i<=6&&textureLod(tS,uv,0.).a>zl;i++)uv.x+=(i%2==0?-1.:1.)*float(i)*.0042/(2.*uZm.x*uRes.x);} // what stands in front is not seen through it
 vec3 bg=vec3(textureLod(tS,mix(uv,v,-.012),0.).r,textureLod(tS,uv,0.).g,textureLod(tS,mix(uv,v,.012),0.).b); // water splits colours a little
-  float c2=textureLod(tCa,dom(a.xy),0.).r;bg*=mix(vec3(1.),vec3(c2),key*uEn.x);
+  float c2=textureLod(tCa,dom(a.xy)+wj,0.).r;bg*=mix(vec3(1.),vec3(c2),key*uEn.x);
   float lum=dot(bg,vec3(.3,.6,.1));bg=max(mix(vec3(lum),bg,1.02),0.)*.965; // wet skin: a little darker and deeper
   // what it mirrors: the window with its bars, the lids and lashes around it, the lamp
   vec3 R=reflect(rd,N);vec3 A0=mat3(uEye)*vec3(0,0,1.10),mq=p+R*.42-A0,md=normalize(mq);vec4 mr=vec4(0);{vec2 m2=vec2(-md.x,md.y)/max(1.+md.z,.4)/1.8;if(max(abs(m2.x),abs(m2.y))<1.)mr=textureLod(tMir,.5+.5*m2,1.2);}
@@ -1678,7 +1685,7 @@ function tearInit(){const w=Q.tear||1024,h=w>>1,q=w>>2,F=gl.RGBA32F,pp=()=>[0,1]
   Object.assign(TR_,{n:w,w,h,A:pp(),B:n(w,h),B0:n(w,h),Bd:fbo([],tex(w,h,gl.DEPTH_COMPONENT24,0,1)),D:[n(w,h,gl.R32F),n(w,h,gl.R32F)],M:n(w,h,gl.RG32F),
     pre:[0,1].map(()=>fbo([tex(q,q>>1,F,0),tex(q,q>>1,F,0)])),U:[n(q,q>>1),n(q,q>>1)],L:[[n(q,q>>1),n(q,q>>1)],[n(q>>2,q>>3),n(q>>2,q>>3)]],S:[n(1,1),n(1,1)]});
   TR_.Bf=fbo([TR_.B0.c[0]],TR_.Bd.d);for(const f of [...TR_.A,...TR_.U,...TR_.S]){into(f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}}
-const tp=(o,to,v)=>{into(to);use(o,{uDm:DM(),uTm:TR_.t,uWk:TR_.wk,tOn:TR_.On,uAll:TR_.all?1:0,...v});if(!o.tl)return quad();gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,2048);};
+const tp=(o,to,v)=>{into(to);use(o,{uDm:DM(),uTm:TR_.t,uWk:TR_.wk,uHl:TR_.hl??1,tOn:TR_.On,uAll:TR_.all?1:0,...v});if(!o.tl)return quad();gl.bindVertexArray(emptyVAO);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,2048);};
 // which squares are awake
 function tearOn(dab=NO32){const T_=TR_;if(!T_.O){T_.O=fbo([tex(64,32,gl.RGBA32F,0,1)]);T_.O2=fbo([tex(64,32,gl.RGBA8,0,1)]);T_.On=T_.O2.c[0];}tp(P.tsee,T_.O,{tH:cur(),tB:T_.B.c[0],uG:[T_.w/64,0,0,0]});tp(P.ton,T_.O2,{tA:T_.O.c[0],uDab:dab});}
 function tearBase(){const T_=TR_;into(T_.Bf);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1711,7 +1718,7 @@ const CR={hold:false,t:0,q:0,I:0,act:0,tap:null,pool:5,skin:0,see:null,spots:[.2
     // which neighbours a film of water would draw together: three to six in a bunch, tips meeting
     const by=[[],[]];LL.forEach((l,i)=>by[l[1]>0?0:1].push(i));const R=rng(9);this.st=LL.map(()=>({w:0,pull:0,droop:0,cl:null}));this.cl=[];for(const L of by){L.sort((a,b)=>LL[a][0]-LL[b][0]);for(let i=0;i<L.length;){const n=3+floor(R()*4),g=L.slice(i,i+n),tip=k=>LL[k][0]+sin(LL[k][6]+LL[k][7])*LL[k][3]*.62,ld=g.reduce((s,k)=>LL[k][3]>LL[s][3]?k:s,g[0]),m=tip(ld),c={g,ld,x:g.reduce((s,k)=>s+LL[k][0],0)/g.length,up:LL[g[0]][1]>0,w:0,V:0,hang:0};for(const k of g){this.st[k].cl=c;this.st[k].to=clamp(Math.asin(clamp((m-LL[k][0])/(LL[k][3]*.62),-.95,.95))-LL[k][6]-LL[k][7],-1.1,1.1);}this.cl.push(c);i+=n;}}},
   down(){if(this.hold)return;this.hold=true;this.p0=S.t;},
-  up(){if(!this.hold)return;this.hold=false;if(S.t-this.p0<.5&&!this.tap){const s=[.22,-.30,.55,-.72,.02][floor(random()*5)]+(random()-.5)*.12;this.tap={x:s,V:clamp(16-this.pool,7,11),t:0};this.spots[0]=s;}}};
+  up(){if(!this.hold)return;this.hold=false;if(S.t-this.p0<.5&&!this.tap){const s=[.22,-.30,.55,-.72,.02][floor(random()*5)]+(random()-.5)*.12;this.tap={x:s,V:clamp(15-this.pool,7,11),t:0};this.spots[0]=s;}}};
 const flowRate=t=>min(540,2.4*t+.28*Math.pow(t,2.32)); // microlitres a second after t seconds of holding
 function tearSee(now){const T_=TR_,g=T_.w/64;if(!T_.pb){T_.pb=[0,1,2].map(()=>{const b=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b);gl.bufferData(gl.PIXEL_PACK_BUFFER,64*32*16,gl.STREAM_READ);return {b,f:null};});gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
   const got=()=>{let p=0,s=0;const c=T_.W*T_.H/2048/UL;for(let i=0;i<2048;i++){p+=T_.see[i*4+1];s+=T_.see[i*4+3];}CR.pool=p*c;CR.skin=s*c;};
@@ -1725,7 +1732,7 @@ function cryBody(dt){const c=CR;
   if(c.hold)c.t=min(c.t+dt,30);else c.t=max(0,c.t-dt*2.2);
   const surge=1+.28*sin(S.t*1.9)*ss(12,22,c.t)+.18*sin(S.t*5.1)*ss(6,16,c.t);let q=c.hold?flowRate(c.t)*surge:0;c.q=q>c.q?q:kd(c.q,q,dt,.38);if(c.q<.02)c.q=0;
   c.I=kd(c.I,clamp(Math.pow(c.t/22,.62),0,1)*(c.hold||c.t>.3?1:0),dt,c.hold?.5:2.2);
-  if(c.tap){const k=c.tap;k.t+=dt;if(k.t>1.5)c.tap=null;}
+  if(c.tap){const k=c.tap;k.t+=dt;if(k.t>1.5)c.tap=null;c.tapT=8;}c.tapT=max(0,(c.tapT||0)-dt);TR_.hl=mix(1,.62,ss(0,1,c.tapT))*mix(1,.75,c.I);
   const any=c.q>0||c.tap||c.skin>.03||c.pool>9||c.drops.length;c.act=any?1.2:max(0,c.act-dt);
   const I=c.I;if(I>.004||c.tap){S.irr=clamp(S.irr+dt*(.018+.10*I),.04,1);S.wet=min(1,S.wet+dt*(.5+I));}
   c.quiv=I>.02?I*(.018*sin(S.t*31)+.014*sin(S.t*47+1)):0;
