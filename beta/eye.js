@@ -514,7 +514,7 @@ vec2 at(vec2 u){return uQ.xy+(u*2.-1.)*uQ.zw;}
 float ridg(float x,float y){return 1.-abs(2.*vn(vec2(x,y))-1.);}
 vec3 below(float a,float r,float op,float h0){float cl=smoothstep(6.5,2.4,uUm);if(cl<=0.||op<=.01)return vec3(0.);
   float w=.9*vn(vec2(a*13.,r*5.+uSeed)),f=.52*ridg(a*118.+w*2.6,r*3.1+uSeed)+.30*ridg(a*263.+w*4.+7.,r*6.7)+.18*ridg(a*610.+w*7.,r*13.);
-  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);float T=mix(.10,.60,smoothstep(.02,.55,op))+n;return vec3(f,cl*pow(1.-smoothstep(T-.34,T+.05,h0),1.25),cl);}
+  float n=.05*(vn(vec2(a*150.,r*60.))-.5)+.03*(vn(vec2(a*420.,r*160.))-.5);float T=mix(.10,.60,smoothstep(.02,.55,op))+n;return vec3(f,cl*(1.-smoothstep(T-.17,T+.08,h0)),cl);}
 float R_(vec2 p){return (length(p)-.2)/.8;}
 // position on the resting iris in micrometres, so cells come out round
 vec2 rest(vec2 p){float r=max(R_(p),0.);return p/max(length(p),1e-4)*(.17+.335*pow(r,.904))*12000.;}
@@ -2485,11 +2485,11 @@ function setup(){
   const A0=[g[0]*1.1,g[1]*1.1,g[2]*1.1];S.mv=new Float32Array(view(A0,[A0[0],A0[1],A0[2]+1],[0,1,0]));camInfo={tx,ty};
 }
 // ---------- autofocus: read the depth under the pointer without stalling ----------
-let afB=null,afS=null,afZ=0;const afD=new Float32Array(4);
+let afB=null,afS=null,afZ=0;const afD=new Float32Array(324),afM=new Float32Array(81);
 function autofocus(){
-  if(!afB){afB=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.bufferData(gl.PIXEL_PACK_BUFFER,16,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
-  if(afS){const s=gl.clientWaitSync(afS,0,0);if(s===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(afS);afS=null;gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,afD);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);const d=afD[3]+afZ;if(afD[3]!==0&&d>-1&&d<2.2)S.focusT=d;return;}
-  if(S.zm<.02)return;afZ=S.focus;gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.readPixels(clamp(floor((S.px*.5+.5)*RT.w),0,RT.w-1),clamp(floor((S.py*.5+.5)*RT.h),0,RT.h-1),1,1,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);afS=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!afB){afB=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.bufferData(gl.PIXEL_PACK_BUFFER,1296,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+  if(afS){const s=gl.clientWaitSync(afS,0,0);if(s===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(afS);afS=null;gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,afD);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);/* the middle depth of a small patch, so one hair crossing the pointer does not throw the picture out of focus */ for(let i=0;i<81;i++)afM[i]=afD[i*4+3];afM.sort();const m=afM[40],d=m+afZ;if(m!==0&&d>-1&&d<2.2&&abs(d-S.focusT)>.0015)S.focusT=d;return;}
+  if(S.zm<.02)return;afZ=S.focus;gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,afB);gl.readPixels(clamp(floor((S.px*.5+.5)*RT.w)-4,0,RT.w-9),clamp(floor((S.py*.5+.5)*RT.h)-4,0,RT.h-9),9,9,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);afS=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
 }
 // ---------- one frame ----------
 // which lashes stand nearest to the middle of the picture right now
