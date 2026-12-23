@@ -654,7 +654,7 @@ void main(){vec2 sz=vec2(textureSize(tH,0)),e=vec2(1./sz.x,0.),e2=vec2(0.,1./sz.
   float bl=.185+.34*(fbm(p*2.4+9.)-.45)+.24*(fbm(p*9.+2.)-.5)+.16*(fbm(p*34.)-.5)+.10*L;
   bl+=.24*exp(-dd/.050)*smoothstep(1.42,1.05,abs(x+.2))+.32*exp(-pow(length((p-vec2(-1.50,-.13))*vec2(1.,1.3))/.30,2.));
   bl+=L*(.20*(smoothstep(.36,.66,fbm(p*vec2(4.6,6.8)+31.))-.45)+.20*(vn(p*vec2(17.,23.)+3.)-.5));
-  bl+=.09*(1.-up)*smoothstep(.10,.34,dd)*smoothstep(.95,.40,dd)*smoothstep(.9,-.7,x);
+  bl+=.03*(1.-up)*smoothstep(.10,.34,dd)*smoothstep(.95,.40,dd)*smoothstep(.9,-.7,x);
   for(int i=0;i<2;i++){vec2 q=p*(1.9+float(i)*1.7)+21.+float(i)*7.,ic=floor(q);float on=step(.80,h21(ic));bl+=on*.20*exp(-pow(length(q-ic-.25-.5*h22(ic))/.085,2.));}
   // looped capillaries in the papillae show as a faint red stipple
   float dz=smoothstep(14.,5.,um)*smoothstep(.7,1.4,um)*(1.-mg.z*smoothstep(.95,.7,mg.y));if(dz>0.){vec2 q=p*112.,ic=floor(q);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g2=ic+vec2(i,j),r=h22(g2+2.);w+=(.3+.7*r.x)*exp(-dot(q-g2-.15-.7*r,q-g2-.15-.7*r)*26.);}bl+=dz*.13*w;}
@@ -748,7 +748,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
     vec2 l1=vec2(dot(L,T),dot(L,B))/max(dot(L,Ng),.22),l2=vec2(dot(cl,T),dot(cl,B))/max(dot(cl,Ng),.22);float on=smoothstep(1.7,3.,uZm.y);sh*=mix(1.,relief(rf,ai,l1,D),on*.88*(1.-.45*smoothstep(14.,70.,uZm.y)));sc*=mix(1.,relief(rf,ai,l2,D),on*.80*(1.-.45*smoothstep(14.,70.,uZm.y)));}
   // the window is wide, so its light wraps a little even before scattering
   vec3 Nm=normalize(Nd+vec3(Ng.xy*.46*(1.-rm)*(1.-.7*dp),0.));float wr=mix(.12,.0,dp),dk=max(dot(Nm,L)*(1.-wr)+wr,0.),dcu=max(dot(Nm,cl),0.);K*=mix(1.,.80,dp);
-  vec3 am=mix(vec3(.128,.140,.150),vec3(.134,.155,.174),Nd.y*.5+.5)*1.12+vec3(.028,.026,.024)*max(Nd.x,0.); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
+  vec3 am=mix(vec3(.128,.140,.150),vec3(.134,.155,.174),Nd.y*.5+.5)*1.12+vec3(.028,.026,.024)*max(Nd.x,0.)+vec3(.092,.082,.077)*max(-Nm.y,0.)*(S==2?1.:.4); // light from the rest of the room, neutral, so shade is not only what red light leaks into it
   vec3 E=(K*dk*sh+C*dcu*sc)/PI+am*ao;
   E+=(vec3(.26,.14,.12)*.075+(S==0?vec3(.088,.086,.086)*sat(-Nd.y*.8+.35):vec3(0.)))*K*rm/PI; // a little light comes through the thin edge from the skin side
   vec3 dif=a*E*ao*cao*pow(vec3(ps),vec3(.45,1.22,1.08));
@@ -2419,7 +2419,7 @@ function setup(){
   put('gaze',...g,S.lag);
   put('key',...kdv,THEME.keyI(S));put('keyC',...THEME.keyC(S),S.glitch);
   put('cur',...L,FX.le>.003?165*FX.le:THEME.curI(S)*mix(1,.55,zk));put('curC',...(FX.le>.003?[1,.965,.93]:THEME.curC(S)),S.hold);
-  put('pup',S.pupil,max(ss(.05,1,S.irr),Math.pow(S.red||0,.6)),S.wet,S.retA*(1+.5*S.hold));
+  put('pup',S.pupil,max(.72*ss(.05,1,S.irr),Math.pow(S.red||0,.6)),S.wet,S.retA*(1+.5*S.hold));
   put('misc',S.zm,S.beat,S.film||0,S.frame%1024);
   put('res',RT.w,RT.h,(RT.h/1440)*THEME.dof*Math.pow(min(z,12),.72)*Math.pow(max(z/12,1),.60),S.boot);
   put('zm',2*tx*(D-.15)/RT.w,z,ss(Math.log(7),Math.log(70),S.zoom),1/(1+(z-1)*.3));put('rt',S.fc[0],S.fc[1],S.fB,S.retA);put('rq',S.qc[0],S.qc[1],0,0);
