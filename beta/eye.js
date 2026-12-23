@@ -605,7 +605,7 @@ vec2 net(vec2 z,float s,float w,float miss){vec2 i=floor(vec2(z.x-z.y*.57735,z.y
   for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 c=i+vec2(x,y),A=lp(c,s);for(int k=0;k<3;k++){vec2 h=h22(c*1.7+s*3.+float(k)*17.31);if(h.x<miss)continue;
     vec2 B=lp(c+(k==0?vec2(1,0):k==1?vec2(0,1):vec2(-1,1)),s);float d=seg(z,A,B);if(d>.55)continue;float k_=.35+.65*(h.x-miss)/(1.-miss),a=max(1.-pow(d/(w*(.85+1.35*h.y)),2.),0.),b=max(1.-d*d/.30,0.);f*=1.-k_*a*a*(1.6*a-.6*a*a*a);D*=1.-.8*k_*b*b*b;}}
   return vec2(1.-f,1.-D);}
-vec2 along(vec2 p){vec2 z=vec2(p.x,slit(p).y*.9);return z+.022*vec2(vn(p*9.)-.5,vn(p*9.+31.)-.5)+.0048*vec2(vn(p*31.+3.)-.5,vn(p*31.+57.)-.5)+.0016*vec2(vn(p*83.+3.)-.5,vn(p*83.+57.)-.5)+.0013*vec2(vn(p*247.+3.)-.5,vn(p*247.+57.)-.5)+.00045*vec2(vn(p*760.+3.)-.5,vn(p*760.+57.)-.5)+.00014*vec2(vn(p*2300.+3.)-.5,vn(p*2300.+57.)-.5);}
+vec2 along(vec2 p){vec2 z=vec2(p.x,(p.y-(cantY(p.x)-fLoM(lidu(p.x))*.44)*smoothstep(.1,.9,lidNear(p)))*1.125);return z+.022*vec2(vn(p*9.)-.5,vn(p*9.+31.)-.5)+.0048*vec2(vn(p*31.+3.)-.5,vn(p*31.+57.)-.5)+.0016*vec2(vn(p*83.+3.)-.5,vn(p*83.+57.)-.5)+.0013*vec2(vn(p*247.+3.)-.5,vn(p*247.+57.)-.5)+.00045*vec2(vn(p*760.+3.)-.5,vn(p*760.+57.)-.5)+.00014*vec2(vn(p*2300.+3.)-.5,vn(p*2300.+57.)-.5);}
 // horny cells: flat, five or six sided, stacked like shingles; a few edges curl up. returns height (um), distance to the edge, tone, curl
 vec4 corneo(vec2 q){vec2 i=floor(q),f=q-i;float p1=-1.,p2=-1.,h1=0.,h2=0.,e1=0.,t1=0.,l1=0.;
   for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=vec2(x,y),id=uCl.xy+i+g,h=h22(id+.5),d=f-g-.5-.50*(h-.5);float l=length(d);if(l>1.15)continue;
@@ -620,8 +620,8 @@ void main(){vec2 d=(v*2.-1.)*uQ.zw,p=uQ.xy+d,u=.5+p/DU;float L=lidNear(p),um=uTx
   float f=smooth3(tF,u),c=smooth3(tC,u),h=0.;vec2 z=along(p);
   float cl=smoothstep(3.2,.7,um); // close up, the strokes drawn for the whole face give way to the net of furrows and the cells themselves
   float s1=mix(43.,57.,L),s2=mix(130.,158.,L);vec2 n1=net(z*s1,3.,mix(.145,.115,L),.20),n2=net(z*s2+7.,11.,.17,.16);
-  float am=.45+1.1*vn(p*2.7+8.),cut=max(max(n1.x*mix(.300,.165,L)*am,n2.x*mix(.082,.068,L)*(.6+.8*vn(p*13.))),f*mix(.70,.80,L)*(1.-.62*cl));
-  h=-cut*(1.-.30*cl)-(mix(.250,.080,L)*(.45+1.1*vn(p*5.3+2.))*n1.y+mix(.023,.018,L)*n2.y)*(1.-.35*cl); // plateaus are gently domed
+  float am=.45+1.1*vn(p*2.7+8.),cut=max(max(n1.x*mix(.215,.135,L)*am,n2.x*mix(.082,.068,L)*(.6+.8*vn(p*13.))),f*mix(.70,.80,L)*(1.-.62*cl));
+  h=-cut*(1.-.30*cl)-(mix(.125,.050,L)*(.25+1.5*smoothstep(.2,.8,vn(p*4.3+2.)))*n1.y+mix(.023,.018,L)*n2.y)*(1.-.35*cl); // plateaus are gently domed
   h=h*dry-c;h+=(.060*(fbm(p*vec2(61.,83.))-.5)+.030*(vn(p*240.)-.5))*dry+.62*(fbm(p*8.)-.5)+.34*(vn(p*19.+4.)-.5)*(1.-.55*L);
   float vis=smoothstep(7.,2.6,um);vec4 k=vec4(0);float ba=0.;
   if(um<16.&&dry>.01){vec2 n3=net(z*s2*2.45+3.,29.,.17,.25);h-=(n3.x*.020+n3.y*.006)*dry*smoothstep(16.,6.,um);}
@@ -713,7 +713,7 @@ float curl=sat(n.z-1.);n.z=min(n.z,1.);
   // how dark each point is after the light has spread through the tissue: turning under, contact with the eye, and what lies near the surface
   float ps=1.;if(rm>0.){ps=(1.-(S==0?.26*smoothstep(.25,-.75,Nd.y)+.34*smoothstep(.85,.12,I.y):.10*smoothstep(.6,.1,I.y))*rm)*(1.-.40*rm*exp(-I.y/.085))*(1.-mar*(.24*cpv+.12*mjv))*(1.-rm*.16*(fbm(U*vec2(74.,131.))-.45));}
   ps*=1.-min(1.5*rt,.68)*mix(.42,1.,smoothstep(3.,8.,uZm.y));ps*=1.-.95*hole;
-  {float gd_l=dot(Ng,uKey.xyz),rl=(dot(Nd,uKey.xyz)-gd_l)/max(gd_l,.40);ps*=clamp(1.+rl*.85*(1.-rm)*(1.-uZm.z*.6),.45,1.45)*mix(1.,.62+.55*smoothstep(.10,.80,n.z),.75*(1.-rm));} /* light that has only just gone in comes out again close by, so the fine relief is seen by its own shading too; what lies deep looks darker and redder */ // shade in the mouth of each follicle
+  {float gd_l=dot(Ng,uKey.xyz),rl=(dot(Nd,uKey.xyz)-gd_l)/max(gd_l,.40);ps*=clamp(1.+rl*.52*(1.-rm)*(1.-uZm.z*.6),.45,1.30)*mix(1.,.66+.44*smoothstep(.15,.80,n.z),.55*(1.-rm));} /* light that has only just gone in comes out again close by, so the fine relief is seen by its own shading too; what lies deep looks darker and redder */ // shade in the mouth of each follicle
   ps*=1.-mix(.45,.90,smoothstep(3.,8.,uZm.y))*Cn;
   float gap=edgeU(P.x)-edgeL(P.x); // how far apart the lids stand here
   if(S!=1){float ox=abs(P.x+.2)-1.262,cx=smoothstep(-.022,.004,ox)*(P.x>0.?smoothstep(.30,.0,ox)*(.62+.38*smoothstep(.3,.7,vn(P.xy*vec2(23.,5.)))):.62*(1.-.55*uLid.z)*smoothstep(.14,.0,ox));if(cx>0.){float cy=P.y-cantY(P.x)+(P.x>0.?.10:.02)*max(ox,0.),w=.0050+.018*max(ox,0.),q=abs(cy)/w;ps*=1.-cx*(.50*exp(-q*q)+.26*exp(-abs(cy)/.030));}} // beyond each corner the lids lie against each other: a fine dark crease that opens out and fades
