@@ -1186,7 +1186,7 @@ const FS_TVEL=TWAT+`uniform highp sampler2D tA,tA2;out vec4 o;void main(){ivec2 
   float hold=.246*ST*.68*a.z/max(a.y,1e-6);vec2 f=GG*gt;
   f.x+=GG*(.44*(vn(p*vec2(3.1,6.3)+7.)-.5)+.34*(vn(p*vec2(5.,13.)+2.)-.5)-.13*sin((p.x+.12)*8.378)*smoothstep(-.72,-1.02,p.y)); // tracks draw together lower down
   // the skin is never even, so it wanders
-  hold*=(.50+.62*vn(p*vec2(5.,9.)+11.)+.44*vn(vec2(p.x*12.5+5.,p.y*2.1)))*uHl*mix(.12,1.,smoothstep(-1.50,-1.37,p.y));
+  hold*=(.46+.62*vn(p*vec2(9.,3.6)+11.)+.46*vn(vec2(p.x*17.+5.,p.y*2.1))) /* streaks that run down, not bands across: bands made tears stop side by side and join into a string */*uHl*mix(.12,1.,smoothstep(-1.50,-1.37,p.y));
   float s=length(U),fm=length(f);vec2 dir=s>.02?U/s:f/max(fm,1e-3);float hk=s>.02?hold*.74:hold;
   float c_=620.*uSp*pow(.067/clamp(hm,.012,.13),1.05)*mix(1.,.45,sat(a.w/a.x*1.5));
   if(s<=.02&&fm<hk)U=vec2(0);else{vec2 n=(U+uDt*(f-dir*hk))/(1.+uDt*c_);if(dot(n,dir)<0.&&fm<hold)n=vec2(0);U=n;float mx=mix(2.3,7.,smoothstep(.30,.10,la*.03));U*=min(1.,mx/max(length(U),1e-3));}
